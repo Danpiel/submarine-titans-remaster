@@ -1,6 +1,6 @@
 # Submarine Titans Remaster
 
-An unofficial patch for **Submarine Titans** (Ellipse Studios, 2000) that makes the game run and look right on today's computers.
+An unofficial remaster of **Submarine Titans** (Ellipse Studios, 2000): the game runs on today's computers, in wide screen and with new high resolution graphics.
 It changes no rules, units or missions. It is made for the **GOG version 1.1.0** and needs your own copy of the game.
 
 *[По-русски](README.ru.md)* · **[Download](../../releases/latest)** · **[Guide](docs/GUIDE.md)**: installing, all settings, problems
@@ -9,35 +9,46 @@ It changes no rules, units or missions. It is made for the **GOG version 1.1.0**
 
 *2560×1440 with the interface at 150%, taken with the version from this page*
 
+![The same place in the original and in the remaster](docs/images/compare.jpg)
+
+*Left the original look, right the remaster, both at 1280×720 on a 2560×1440 screen and enlarged*
+
 ## What it does
 
+* New graphics in four times the resolution: boats, buildings, terrain, effects, interface, portraits and briefings. The original ones can be switched back on
+* Soft edge of the fog of war
 * Starts on Windows 11 without a wrapper or a compatibility mode
 * Wide screen in the resolution of your monitor. Screens wider than 16:9 show 16:9 with black bars
 * Interface scale (panel, windows, text) set separately from the map, up to 300 % on a 4K screen
 * Smooth motion: movement, turns, scrolling and animations are drawn between the steps of the game, at the rate of the monitor
 * Smooth scaling of the picture instead of hard pixels
 * Alt+Tab: the game keeps showing its picture while you use another window. The mouse stays inside the game while it is in front
-* Shows Russian texts right on any Windows
+* Russian version: the installer takes the texts, voices and videos from your own disc of 1C, and the language can be switched
 * Can skip the videos
 * A settings window in English and Russian
 
 ## Install
 
 1. Install [Submarine Titans from GOG](https://www.gog.com/game/submarine_titans).
-2. Download `Setup.exe` from the [latest release](../../releases/latest) and start it. Windows may warn about it, because the file is not signed.
-3. Choose the folder of the game. By default the patch goes into a **copy** of the game and the original stays as it is.
-4. Start the game with the shortcut **Submarine Titans Remaster**, not with `ST.exe`. The other shortcut opens the settings.
+2. Download `Setup.exe` (about 900 MB, everything in one file) from the [latest release](../../releases/latest) and start it. Windows may warn about it, because the file is not signed.
+3. Choose the folder of the game. By default the remaster goes into a **copy** of the game and the original stays as it is.
+4. For the **Russian version** insert the 1C disc «Морские Титаны» or mount its image: the installer finds it. This can also be done later, see [the guide](docs/GUIDE.md#russian-version).
+5. Start the game with the shortcut **Submarine Titans Remaster**, not with `ST.exe`. The other shortcut opens the settings.
 
 The installer can switch on DirectPlay, a part of Windows the game needs. That asks for administrator rights.
 
-To remove the patch, start the installer or the removal shortcut in the folder of the game. It puts the original files back and keeps your saved games.
+To remove the remaster, start the installer or the removal shortcut in the folder of the game. It puts the original files back and keeps your saved games.
 
 More in the [guide](docs/GUIDE.md): every setting, updating, removing and what to do when something doesn't work.
 
 ## What is not in here
 
-No files of the game, no translation and no high resolution pictures. The patch can show such pictures (`hd\*.hdp`, `HdSprites` in `subtitans.ini`),
-but they are made from the artwork of the game, so they are not part of this repository. The soft fog of war (`SmoothFog`) only works together with them.
+The game itself and the Russian translation of 1C. The remaster doesn't run without the game from GOG, and the Russian files only come from your own disc.
+
+The high resolution pictures are in the installer, not in the repository. They were made from the artwork of the game with the upscaling network [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)
+and are of no use without the game. The rights to that artwork stay with its owners, and the MIT licence of the code doesn't cover the pictures.
+
+`Setup-small.exe` in the release is the same installer without the high resolution pictures (0.5 MB): for a slow connection, or to update a remaster that has them already.
 
 ## Build
 
@@ -48,11 +59,11 @@ msbuild SubTitans.sln /p:Configuration=Release /p:Platform=x86 /p:PlatformToolse
 python installer/build.py Release out
 ```
 
-`out\Setup.exe` is the installer. `installer/test.py` checks installing, updating, interrupting and removing on copies of the game.
+`out\Setup.exe` is the installer without the high resolution pictures. With a third folder that contains `hd\{sprites,land,interface,pictures}.hdp` they are packed too. `installer/test.py` checks installing, updating, interrupting and removing on copies of the game.
 
 ## Thanks
 
 This is built on [SubTitans](https://github.com/UnknownException/SubTitans) by Max Visser (UnknownException), whose history is kept here.
-Its own description is in [docs/SubTitans.md](docs/SubTitans.md). Both are under the [MIT licence](LICENSE).
+Its own description is in [docs/SubTitans.md](docs/SubTitans.md). The code of both is under the [MIT licence](LICENSE).
 
 Submarine Titans belongs to its owners. This project is not connected with them.

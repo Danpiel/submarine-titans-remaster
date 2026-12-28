@@ -6,7 +6,9 @@
 // Before the first file of the game changes, all files that will be replaced lie in remaster\backup and are listed in remaster\files.txt.
 // So the game can be put back after an interrupted installation too, and installing again continues it.
 //
-// Without a window: --install <game> [--copy <new folder>] [--no-hd] [--no-ru] [--no-directplay] [--no-shortcuts], --remove <game>
+// The Russian files can also stay out: then there is only a list of them, and they come from the player's own 1C disc.
+//
+// Without a window: --install <game> [--copy <new folder>] [--no-hd] [--no-ru] [--disc <1C disc>] [--no-directplay] [--no-shortcuts], --remove <game>
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -29,7 +31,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Submarine Titans Remaster")]
 [assembly: AssemblyProduct("Submarine Titans Remaster")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 /// <summary>Texts in two languages: Russian for everyone who has it anywhere in Windows, also as a keyboard only.</summary>
 static class L
@@ -48,7 +50,8 @@ class SetupException : Exception
 /// <summary>What the installer brings along: files of the parts "core", "hd" and "ru".</summary>
 class Payload : IDisposable
 {
-	public class Item { public string Part, Path, Hash; public long Size; }
+	/// <summary>Source: where the file lies on the 1C disc, null if the installer brings it along.</summary>
+	public class Item { public string Part, Path, Hash, Source; public long Size; }
 
 	public const string FileName = "remaster.dat";
 	public readonly List<Item> Items = new List<Item>();
@@ -86,13 +89,51 @@ class Payload : IDisposable
 			for (string line; (line = reader.ReadLine()) != null;)
 			{
 				var f = line.Split('\t');
-				Items.Add(new Item { Part = f[0], Hash = f[1], Size = long.Parse(f[2]), Path = f[3] });
+				Items.Add(new Item { Part = f[0], Hash = f[1], Size = long.Parse(f[2]), Path = f[3], Source = f.Length > 4 ? f[4] : null });
 			}
 	}
 
 	public bool Has(string part) { return Items.Any(i => i.Part == part); }
 	public long SizeOf(string part) { return Items.Where(i => i.Part == part).Sum(i => i.Size); }
-	public Stream Read(Item item) { return zip.GetEntry(item.Part + "/" + item.Path.Replace('\\', '/')).Open(); }
+	public Stream Read(Item item) { return item.Source != null ? File.OpenRead(Path.Combine(disc, item.Source)) : zip.GetEntry(item.Part + "/" + item.Path.Replace('\\', '/')).Open(); }
+
+	// --- The 1C disc
+
+	string disc = "";
+	public string Disc { set { disc = Root(value); } }
+	static string Root(string folder) { return folder.EndsWith(":") ? folder + "\\" : folder; }	// "D:" alone means the current folder of that drive
+	public bool HasDiscFiles { get { return Items.Any(i => i.Source != null); } }
+
+	/// <summary>Why the Russian files can't come from this folder, or null. Only looks at names and sizes, their content is checked while it is copied.</summary>
+	public string DiscProblem(string folder)
+	{
+		if (folder == "") return L.T("Вставьте диск «Морские Титаны» от 1С, подключите его образ или укажите папку с его файлами.", "Insert the 1C disc of the game (\"Морские Титаны\"), mount its image or choose a folder with its files.");
+		try
+		{
+			foreach (var item in Items.Where(i => i.Source != null))
+			{
+				var file = new FileInfo(Path.Combine(Root(folder), item.Source));
+				if (!file.Exists) return L.T("Это не диск «Морские Титаны» от 1С, нет файла ", "This is not the 1C disc of the game, there is no ") + item.Source + ".";
+				if (file.Length != item.Size) return L.T("Это другое издание диска, отличается файл ", "This is another release of the disc, a different file: ") + item.Source + ".";
+			}
+			return null;
+		}
+		catch (ArgumentException) { return L.T("Неверный путь к папке.", "The path of the folder is not valid."); }
+		catch (NotSupportedException) { return L.T("Неверный путь к папке.", "The path of the folder is not valid."); }
+		catch (IOException e) { return e.Message; }
+		catch (UnauthorizedAccessException e) { return e.Message; }
+	}
+
+	/// <summary>The drive with the disc or its image, or an empty text.</summary>
+	public string FindDisc()
+	{
+		foreach (var drive in DriveInfo.GetDrives())
+			try { if (drive.DriveType == DriveType.CDRom && drive.IsReady && DiscProblem(drive.Name) == null) return drive.Name; }
+			catch (IOException) { }
+			catch (UnauthorizedAccessException) { }
+		return "";
+	}
+
 	public void Dispose() { zip.Dispose(); }
 
 	/// <summary>A part of a file as a stream of its own.</summary>
@@ -122,7 +163,7 @@ class Payload : IDisposable
 
 class Options
 {
-	public string Game, Copy;
+	public string Game, Copy, Disc;	// Disc: null to look for it
 	public bool Hd = true, Russian = true, DirectPlay = true, Shortcuts = true;
 }
 
@@ -185,16 +226,20 @@ class Setup
 		return null;
 	}
 
-	/// <summary>The folder of the game from its GOG entry in the registry, or what the game itself has noted there.</summary>
+	/// <summary>The folder with the remaster, if there is one already, or else of the game: from its GOG entry in the registry, or what the game itself has noted there.</summary>
 	public static string FindGame()
 	{
 		using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
-			foreach (var path in new[] {
+		{
+			var folders = new[] {
 				Value(hklm, @"SOFTWARE\GOG.com\Games\1476453752", "path"),
-				Value(Registry.CurrentUser, @"SOFTWARE\Ellipse Studios\Submarine Titans\Directories", "MainPath") })
-				if (path != null && File.Exists(Path.Combine(path, "ST.exe"))) return path.TrimEnd('\\');
-		return "";
+				Value(Registry.CurrentUser, @"SOFTWARE\Ellipse Studios\Submarine Titans\Directories", "MainPath")
+			}.Where(f => !string.IsNullOrEmpty(f)).Select(f => f.TrimEnd('\\')).ToList();
+			folders = folders.Concat(folders.Select(f => f + CopyName)).Where(f => File.Exists(Path.Combine(f, "ST.exe"))).ToList();
+			return folders.FirstOrDefault(IsInstalled) ?? folders.FirstOrDefault() ?? "";
+		}
 	}
+	public const string CopyName = " Remaster";	// What the folder of a copy gets behind its name
 
 	static string Value(RegistryKey root, string key, string name)
 	{
@@ -205,6 +250,16 @@ class Setup
 			return value == null ? null : string.Concat(value.TakeWhile(c => c != '\0' && Array.IndexOf(Path.GetInvalidPathChars(), c) < 0));
 		}
 	}
+
+	/// <summary>Whether the Russian files are there. Those from a disc have to be complete, because without it they can't be renewed.</summary>
+	public static bool HasRussian(Payload payload, string game)
+	{
+		string folder = Path.Combine(game, @"lang\ru");
+		if (!Directory.Exists(folder)) return false;
+		return payload.Items.Where(i => i.Source != null).All(i => { var file = new FileInfo(Path.Combine(folder, i.Path)); return file.Exists && file.Length == i.Size; });
+	}
+
+	static bool IsSame(string file, Payload.Item item) { var f = new FileInfo(file); return f.Exists && f.Length == item.Size && HashOf(file) == item.Hash; }
 
 	public static bool CanWrite(string folder)
 	{
@@ -284,13 +339,21 @@ class Setup
 		string target = copy ?? game;
 		var record = Record.Load(target);
 		bool isUpdate = IsInstalled(target);
-		bool hadHd = File.Exists(Path.Combine(target, @"hd\sprites.hdp")), hadRussian = Directory.Exists(Path.Combine(target, @"lang\ru"));
+		bool hadHd = File.Exists(Path.Combine(target, @"hd\sprites.hdp")), hadRussian = HasRussian(payload, target);
 		// The settings are written last, so they are there only after a finished installation
 		string settings = Path.Combine(target, SettingsFile), russianMarker = Path.Combine(target, @"lang\ru", Marker);
 		bool isEnglish = File.Exists(settings) && File.Exists(russianMarker) && HashOf(Path.Combine(target, Marker)) != HashOf(russianMarker);
 		// Parts that are there already are renewed, whatever was chosen
 		var items = payload.Items.Where(i => i.Part == "core" || i.Part == "hd" && (options.Hd || hadHd) || i.Part == "ru" && (options.Russian || hadRussian)).ToList();
 		var russian = items.Where(i => i.Part == "ru").ToList();
+		// The disc is only needed for files that aren't there yet
+		var there = new HashSet<Payload.Item>(russian.Where(i => i.Source != null && IsSame(Path.Combine(target, @"lang\ru", i.Path), i)));
+		if (russian.Any(i => i.Source != null && !there.Contains(i)))
+		{
+			string disc = options.Disc ?? payload.FindDisc(), missing = payload.DiscProblem(disc);
+			if (missing != null) throw new SetupException(missing);
+			payload.Disc = disc;
+		}
 
 		// What changes: the brought files, and the files of the game that the chosen language replaces
 		var targets = items.Where(i => i.Part != "ru").Select(i => i.Path).Concat(russian.Select(i => i.Path)).ToList();
@@ -333,7 +396,8 @@ class Setup
 			{
 				Step(part == "core" ? L.T("Ставлю патч…", "Installing the patch…") : part == "hd" ? L.T("Ставлю новую графику…", "Installing the new graphics…") : L.T("Ставлю русский язык…", "Installing the Russian language…"));
 				foreach (var item in items.Where(i => i.Part == part && i.Path != SettingsFile))
-					Unpack(payload, item, Path.Combine(target, part == "ru" ? @"lang\ru" : "", item.Path));
+					if (there.Contains(item)) done += item.Size;
+					else Unpack(payload, item, Path.Combine(target, part == "ru" ? @"lang\ru" : "", item.Path));
 			}
 			if (russian.Count > 0 && !isEnglish)
 				foreach (var item in russian.OrderBy(i => i.Path == Marker))	// The marker last: an interrupted copy still counts as English
@@ -390,6 +454,7 @@ class Setup
 		MakeWritable(to);
 		string hash;
 		using (var from = payload.Read(item)) using (var file = File.Create(to)) hash = Pour(from, file);
+		if (hash != item.Hash && item.Source != null) throw new InvalidDataException(L.T("Файл на диске повреждён или из другого издания: ", "A file of the disc is damaged or from another release: ") + item.Source + ".");
 		if (hash != item.Hash) throw new InvalidDataException(L.T("Файл установщика повреждён: ", "A file of the installer is damaged: ") + item.Path + ".");
 	}
 
@@ -603,9 +668,9 @@ class SetupWindow : Form
 {
 	readonly Payload payload;
 	readonly Setup setup = new Setup();
-	readonly TextBox game = new TextBox(), copy = new TextBox();
-	readonly Button browseGame = new Button(), browseCopy = new Button(), install = new Button(), remove = new Button(), close = new Button(), play = new Button(), settings = new Button();
-	readonly Label state = new Label(), space = new Label(), progress = new Label();
+	readonly TextBox game = new TextBox(), copy = new TextBox(), disc = new TextBox();
+	readonly Button browseGame = new Button(), browseCopy = new Button(), browseDisc = new Button(), install = new Button(), remove = new Button(), close = new Button(), play = new Button(), settings = new Button();
+	readonly Label state = new Label(), discState = new Label(), space = new Label(), progress = new Label();
 	readonly RadioButton intoCopy = new RadioButton(), intoGame = new RadioButton();
 	readonly CheckBox patch = new CheckBox(), hd = new CheckBox(), russian = new CheckBox(), directPlay = new CheckBox(), shortcuts = new CheckBox();
 	readonly ProgressBar bar = new ProgressBar();
@@ -643,10 +708,12 @@ class SetupWindow : Form
 			AddChoice(patch, L.T("Патч: современные системы, широкий экран, плавное движение (обязательно)", "Patch: modern systems, wide screen, smooth motion (required)"));
 			AddChoice(hd, L.T("Новая графика HD 4K (", "New graphics HD 4K (") + Setup.SizeText(payload.SizeOf("hd")) + ")");
 			AddChoice(russian, L.T("Русский язык с диска 1С (", "Russian language from the 1C disc (") + Setup.SizeText(payload.SizeOf("ru")) + ")");
+			AddRow(disc, browseDisc); disc.Parent.Margin = new Padding(18, 0, 0, 0); disc.Width -= 18;
+			discState.AutoSize = true; discState.MaximumSize = new Size(Wide - 18, 0); discState.Margin = new Padding(21, 0, 3, 3); panel.Controls.Add(discState);
 			AddChoice(directPlay, L.T("DirectPlay, компонент Windows", "DirectPlay, a part of Windows"));
 			AddChoice(shortcuts, L.T("Ярлыки игры и настроек на рабочем столе", "Shortcuts for the game and its settings on the desktop"));
 			patch.Checked = directPlay.Checked = shortcuts.Checked = intoCopy.Checked = true;
-			hd.Checked = hd.Visible = payload.Has("hd"); russian.Checked = russian.Visible = payload.Has("ru");	// The public package has neither
+			hd.Checked = hd.Visible = payload.Has("hd"); russian.Visible = payload.Has("ru"); russian.Checked = russian.Visible && !payload.HasDiscFiles;	// The small package has no graphics
 			patch.Enabled = false;
 			space.AutoSize = true; space.Margin = new Padding(3, 8, 3, 0); panel.Controls.Add(space);
 		}
@@ -661,10 +728,18 @@ class SetupWindow : Form
 
 		game.TextChanged += delegate { FolderChanged(); };
 		copy.TextChanged += delegate { ShowState(); };
-		foreach (var c in new[] { hd, russian }) c.CheckedChanged += delegate { ShowState(); };
+		disc.TextChanged += delegate { discProblem = payload.DiscProblem(disc.Text.Trim()); ShowState(); };
+		hd.CheckedChanged += delegate { ShowState(); };
+		russian.CheckedChanged += delegate
+		{
+			// Maybe it was inserted meanwhile
+			if (russian.Checked && payload.HasDiscFiles && discProblem != null) { var found = payload.FindDisc(); if (found != "") disc.Text = found; }
+			ShowState();
+		};
 		intoCopy.CheckedChanged += delegate { ShowState(); };
 		browseGame.Click += delegate { Browse(game); };
 		browseCopy.Click += delegate { Browse(copy); };
+		browseDisc.Click += delegate { Browse(disc); };
 		install.Click += delegate { StartInstall(); };
 		remove.Click += delegate { StartRemove(true); };
 		close.Click += delegate { if (!isBusy) Close(); else Cancel(); };
@@ -673,6 +748,16 @@ class SetupWindow : Form
 		game.Text = folder;
 		if (folder == "") FolderChanged();
 
+		if (payload != null && payload.HasDiscFiles)
+		{
+			discProblem = payload.DiscProblem("");
+			ThreadPool.QueueUserWorkItem(delegate
+			{
+				// A drive may have to start first
+				var found = payload.FindDisc();
+				if (found != "") Later(() => { if (disc.Text == "" && !isBusy) { disc.Text = found; if (russian.Enabled) russian.Checked = true; } });
+			});
+		}
 		if (payload != null) ThreadPool.QueueUserWorkItem(delegate
 		{
 			// Asking Windows takes a few seconds
@@ -681,6 +766,8 @@ class SetupWindow : Form
 		});
 	}
 	bool hasDirectPlay;
+	string discProblem;
+	bool NeedsDisc { get { return payload != null && payload.HasDiscFiles && russian.Checked && russian.Enabled; } }	// Not enabled: the files are there already
 
 	// Windows puts a button that is shown later in front of the others
 	void ShowButtons(bool isDone)
@@ -720,7 +807,7 @@ class SetupWindow : Form
 		catch (UnauthorizedAccessException e) { problem = e.Message; }
 		bool installed = problem == null && Setup.IsInstalled(Folder);
 		isValid = problem == null;
-		state.Text = problem ?? (installed ? L.T("Ремастер здесь уже стоит: его можно обновить или откатить.", "The remaster is here already: it can be updated or removed.") : payload == null ? L.T("В этой папке нет ремастера.", "There is no remaster in this folder.") : L.T("Игра найдена, версия подходит.", "The game was found, its version fits."));
+		state.Text = problem ?? (installed ? L.T("Ремастер здесь уже стоит: его можно обновить, дополнить или откатить.", "The remaster is here already: it can be updated, extended or removed.") : payload == null ? L.T("В этой папке нет ремастера.", "There is no remaster in this folder.") : L.T("Игра найдена, версия подходит.", "The game was found, its version fits."));
 		state.ForeColor = isValid ? SystemColors.ControlText : Color.Firebrick;
 		remove.Visible = installed || payload == null;
 		remove.Enabled = installed && !isBusy;
@@ -729,11 +816,11 @@ class SetupWindow : Form
 		{
 			intoCopy.Enabled = !installed;
 			if (installed) intoGame.Checked = true;
-			else if (Folder != shownFolder) { intoCopy.Checked = true; copy.Text = isValid ? Folder + " Remaster" : ""; }
+			else if (Folder != shownFolder) { intoCopy.Checked = true; copy.Text = isValid ? Folder + Setup.CopyName : ""; }
 			shownFolder = Folder;
 			// What is there already will be renewed
 			if (payload.Has("hd")) ShowPart(hd, installed && File.Exists(Path.Combine(Folder, @"hd\sprites.hdp")));
-			if (payload.Has("ru")) ShowPart(russian, installed && Directory.Exists(Path.Combine(Folder, @"lang\ru")));
+			if (payload.Has("ru")) ShowPart(russian, installed && Setup.HasRussian(payload, Folder));
 		}
 		ShowState();
 	}
@@ -742,14 +829,20 @@ class SetupWindow : Form
 
 	Options Chosen()
 	{
-		return new Options { Game = Folder, Copy = intoCopy.Checked ? copy.Text.Trim() : null, Hd = hd.Checked, Russian = russian.Checked, DirectPlay = directPlay.Checked, Shortcuts = shortcuts.Checked };
+		return new Options { Game = Folder, Copy = intoCopy.Checked ? copy.Text.Trim() : null, Hd = hd.Checked, Russian = russian.Checked, Disc = NeedsDisc ? disc.Text.Trim() : null, DirectPlay = directPlay.Checked, Shortcuts = shortcuts.Checked };
 	}
 
 	void ShowState()
 	{
 		if (payload == null) return;
 		copy.Enabled = browseCopy.Enabled = intoCopy.Checked && !isBusy;
-		install.Enabled = isValid && !isBusy && (!intoCopy.Checked || copy.Text.Trim() != "");
+		if (!isBusy)
+		{
+			disc.Parent.Visible = NeedsDisc; discState.Visible = NeedsDisc;
+			discState.Text = discProblem ?? L.T("Диск найден: тексты, озвучка и ролики возьмутся с него.", "The disc was found: texts, voices and videos will come from it.");
+			discState.ForeColor = discProblem == null ? SystemColors.ControlText : Color.Firebrick;
+		}
+		install.Enabled = isValid && !isBusy && (!intoCopy.Checked || copy.Text.Trim() != "") && (!NeedsDisc || discProblem == null);
 		space.Text = "";
 		if (!isValid || Setup.IsInstalled(Folder)) return;
 		var options = Chosen();
@@ -906,8 +999,10 @@ static class Program
 			else
 			{
 				if (payload == null) throw new SetupException(L.T("Этот файл умеет только откатывать.", "This file can only remove the remaster."));
+				// Without the disc the game stays English, except where it was asked for
+				string disc = after("--disc") ?? (payload.HasDiscFiles ? payload.FindDisc() : null);
 				output.WriteLine(setup.Install(payload, new Options {
-					Game = after("--install"), Copy = after("--copy"), Hd = !args.Contains("--no-hd"), Russian = !args.Contains("--no-ru"),
+					Game = after("--install"), Copy = after("--copy"), Disc = disc, Hd = !args.Contains("--no-hd"), Russian = !args.Contains("--no-ru") && disc != "",
 					DirectPlay = !args.Contains("--no-directplay"), Shortcuts = !args.Contains("--no-shortcuts") }));
 			}
 			foreach (var note in setup.Notes) output.WriteLine(note);

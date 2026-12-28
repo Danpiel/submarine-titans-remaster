@@ -4,6 +4,7 @@
 
 * [What you need](#what-you-need)
 * [Installing](#installing)
+* [Russian version](#russian-version)
 * [Playing](#playing)
 * [Settings](#settings)
 * [Updating and removing](#updating-and-removing)
@@ -17,22 +18,40 @@
 * **Submarine Titans from GOG, version 1.1.0**: [page of the game](https://www.gog.com/game/submarine_titans). Other releases (disc, Steam, demo) are refused by the installer
 * **Windows 11**. Windows 10 should work too, but was not tried
 * A screen of at least 1280×720 for the wide screen
-* About 700 MB of free space for a separate copy of the game
+* About 2.4 GB of free space for a separate copy of the game with the new graphics, 3.1 GB with Russian. Without the new graphics about 700 MB
+* For the Russian version: the 1C disc «Морские Титаны» or its image
 
 ## Installing
 
 1. Install the game from GOG.
-2. Download `Setup.exe` from the [latest release](https://github.com/Danpiel/submarine-titans-remaster/releases/latest) and start it.
+2. Download `Setup.exe` (about 900 MB) from the [latest release](https://github.com/Danpiel/submarine-titans-remaster/releases/latest) and start it.
+   The window may take half a minute to appear the first time, because Windows checks the whole file.
    The file is not signed, so Windows may show "Windows protected your PC". If you got it from the release page, choose **More info** and **Run anyway**.
 3. Check the folder of the game. The installer usually finds it by itself and tells you whether the version fits.
 4. Choose where to install:
    * **Into a copy of the game** (recommended): the original stays exactly as it is
    * **Into the game itself**: the files that change are saved first and can be put back
-5. Press **Install**, then **Play** or **Settings**.
+5. Choose what to install. The new graphics are checked already, for Russian see [below](#russian-version).
+6. Press **Install**, then **Play** or **Settings**.
 
 ![Window of the installer](images/setup-en.png)
 
 **DirectPlay** is an old part of Windows the game needs. If it is off, the installer can switch it on and asks for administrator rights for that. Windows may want a restart afterwards.
+
+## Russian version
+
+The Russian texts, voices and videos are not in the download. The installer takes them from your own disc «Морские Титаны» of 1C:
+
+1. Insert the disc. If you have an image of it (`.iso`), open it with a double click: Windows shows it as a drive.
+2. Start `Setup.exe`. It finds the disc by itself and checks **Russian language from the 1C disc**.
+   If the files are somewhere else, for example copied into a folder, choose that folder with **Browse…**.
+3. Press **Install**. The disc isn't needed any more after that.
+
+**Adding it later:** insert the disc and start `Setup.exe` again. Check that the folder is the one with the remaster, the installer usually finds it. The button is then called **Update**. Settings and saved games stay.
+
+**Back to English:** the settings have **Language of the game**, both languages stay installed. The new graphics fit both.
+
+The installer compares every file with the known release of the disc. Another release is refused, the game then stays as it was.
 
 ## Playing
 
@@ -52,15 +71,18 @@ Open them with the shortcut **Submarine Titans settings**. They take effect the 
 | Setting | What it does |
 | --- | --- |
 | Русский / English | Language of this window, not of the game |
-| Graphics | Original or new graphics. The new ones are [not part of the download](#where-are-the-hd-graphics-and-the-russian-language) |
+| Graphics | Original or new graphics. `Setup-small.exe` doesn't contain the new ones |
 | Wide screen | On: missions fill the screen. Off: the game uses the resolution chosen in its own menu |
 | Resolution | How much of the map you see. "Same as the screen" shows the most, a lower one makes everything larger |
 | Interface scale | Size of the panel, the windows, the text and the pointer in missions. The map keeps its size |
-| Language of the game | Only with a second language installed |
+| Language of the game | English or Russian, if the [Russian version](#russian-version) is installed |
 | Smooth motion and animation | Draws movement, turns, scrolling and animations between the steps of the game. The game keeps its speed |
 | Smooth the picture | Soft edges instead of hard pixels |
 | Soft fog of war | A gradual edge of the unexplored map. Only with the new graphics |
 | Skip the videos | Leaves out all videos |
+
+**New graphics and resolution:** the new graphics show most when the resolution is lower than that of the screen, for example 1280×720 on a 2560×1440 screen: everything is larger then and has more detail.
+With "Same as the screen" one pixel of the original is one pixel of the screen, so boats and buildings look almost the same as before.
 
 **Interface scale:** how large it can be depends on the resolution, because the panel needs room.
 
@@ -75,7 +97,7 @@ Open them with the shortcut **Submarine Titans settings**. They take effect the 
 
 ## Updating and removing
 
-**Update:** start the new `Setup.exe` and choose the folder with the remaster. The button is then called **Update**. Settings and saved games stay.
+**Update:** start the new `Setup.exe` and check that the folder is the one with the remaster. `Setup-small.exe` is enough if the new graphics are there already. The button is then called **Update**. Settings and saved games stay.
 
 **Remove:** start **Remove the remaster** in the folder of the game, or `Setup.exe` and choose **Remove**. The original files come back and the saved games stay.
 If you installed into a copy, you can also delete its folder. Save the folder `savegame` first if you want to keep your games.
@@ -111,8 +133,11 @@ Type `orbiton` into the chat of the mission, leave to the menu and start a new c
 #### Something else
 Write an [issue](https://github.com/Danpiel/submarine-titans-remaster/issues) and attach `subtitans.log` from the folder of the game. It is written anew at every start.
 
-#### Where are the HD graphics and the Russian language?
-They are not here. The high resolution pictures are made from the artwork of the game, and the Russian texts, voices and videos come from the disc of 1C. Both belong to their owners, so only the patch itself can be shared.
+#### "This is not the 1C disc of the game" or "This is another release of the disc"
+The installer looks for the files of the disc «Морские Титаны» of 1C from 2000. Choose the drive or folder that contains `data`, `install`, `sound` and `video`. Other Russian releases have other files and don't fit.
+
+#### The new graphics are missing
+Start `Setup.exe` again, not `Setup-small.exe`, and check **New graphics HD 4K**. In the settings **Graphics** has to be set to the new ones.
 
 ## Settings file
 
@@ -134,9 +159,11 @@ Everything in the settings window, and some more, is in `subtitans.ini` in the f
 ## Without a window
 
 ```
-Setup.exe --install <game folder> [--copy <new folder>] [--no-directplay] [--no-shortcuts]
+Setup.exe --install <game folder> [--copy <new folder>] [--no-hd] [--no-ru] [--disc <1C disc or folder>] [--no-directplay] [--no-shortcuts]
 Setup.exe --remove <game folder>
 ```
+
+Without `--disc` the installer looks for the disc in the drives and leaves the game English if there is none.
 
 ## Known limits
 

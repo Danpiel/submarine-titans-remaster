@@ -1,6 +1,6 @@
-# test.py <case> <Setup.exe> <original game> <folder with a copy of it>: one case of installing and removing. Prints what differs from the original at the end.
+# test.py <case> <Setup.exe> <original game> <folder with a copy of it> [<1C disc>]: one case of installing and removing. Prints what differs from the original at the end.
 import sys,os,re,time,hashlib,subprocess,shutil
-case,exe,orig,d=sys.argv[1:5]; d=os.path.abspath(d); orig=os.path.abspath(orig)
+case,exe,orig,d=sys.argv[1:5]; disc=sys.argv[5] if len(sys.argv)>5 else ''; d=os.path.abspath(d); orig=os.path.abspath(orig)
 def run(*a,kill=None):
     p=subprocess.Popen([exe,*a],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     if kill is not None:
@@ -34,3 +34,23 @@ if case=='killed':      # power cut at several moments, then taking back or goin
         else: x=files(d); a=files(orig); print('   game untouched:',all(x.get(k)==v for k,v in a.items()),'left:',sorted(set(x)-set(a))[:3])
     run('--install',d,*N,kill=10); run('--install',d,*N); show()
     b=files(d); print('   lost backup:',end=''); os.rename(d+'/remaster/backup/system/inter.DKD',d+'/x'); run('--remove',d); c=files(d); c.pop('x'); b.pop(r'remaster\backup\system\inter.DKD'); print('   nothing touched:',b==c); os.rename(d+'/x',d+'/remaster/backup/system/inter.DKD'); run('--remove',d); same('removed')
+if case in ('disc','baddisc'):   # an installer without the Russian files
+    listed=[l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'files/russian.txt'),encoding='utf-8').read().splitlines()]
+    sha=lambda p: hashlib.file_digest(open(p,'rb'),'sha256').hexdigest() if os.path.exists(p) else None
+    def russian(): print('   Russian files in place:',sum(sha(f'{d}/lang/ru/{k}')==h==sha(f'{d}/{k}') for h,_,k,_ in listed),'of',len(listed))
+if case=='disc':        # first English, then Russian from the disc, then an update without the disc
+    wrong='C:/Windows'; run('--install',d,'--no-ru',*N); show(); run('--install',d,'--disc',wrong,*N); show(); run('--install',d,'--disc',disc,*N); show(); russian()
+    print('  without the disc:',end=''); run('--install',d,'--disc',wrong,*N); russian()
+    os.remove(d+'/lang/ru/video/title.bik'); print('  a file is lost, no disc:',end=''); run('--install',d,'--disc',wrong,*N); print('  with it:',end=''); run('--install',d,'--disc',disc,*N); russian(); run('--remove',d); same('removed')
+if case=='baddisc':     # a folder with the files of the disc, one of them damaged: nothing may stay
+    x=d+'-disc'
+    for _,_,_,k in listed: os.makedirs(os.path.dirname(f'{x}/{k}'),exist_ok=True); shutil.copyfile(f'{disc}/{k}',f'{x}/{k}')
+    p=x+'/video/Title.bik'
+    def flip():
+        with open(p,'r+b') as f: f.seek(1000000); b=f.read(1); f.seek(1000000); f.write(bytes([b[0]^1]))
+    flip(); run('--install',d,'--disc',x,*N); same('after the failure'); flip()
+    for s in (1,2):
+        run('--install',d,'--disc',x,*N,kill=s)
+        if os.path.exists(d+'/remaster/files.txt'): run('--remove',d)
+        same('removed')
+    run('--install',d,'--disc',x,*N); show(); russian(); run('--remove',d); same('removed'); shutil.rmtree(x)
