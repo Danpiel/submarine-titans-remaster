@@ -74,8 +74,13 @@ namespace Global {
 	extern IRenderer* Backend; // Create/Delete called from ddrawreplacement
 
 	extern bool RetroShader; // Constant
+	extern bool SmoothFog; // Constant
 	extern std::atomic<bool> ImGuiEnabled;
 
+	bool IsGameInFront();
+	bool IsGameVisible(); // Also while the player uses another window, maybe on another monitor
+
+	void UpdateMonitorSize();
 	__forceinline float GetScaleFactor() { return (float)MonitorHeight / (float)InternalHeight; }
 	__forceinline int32_t GetAspectRatioCompensatedWidth() { return (int32_t)(InternalWidth * GetScaleFactor()); }
 	__forceinline int32_t GetPadding() { return (int32_t)((MonitorWidth - GetAspectRatioCompensatedWidth()) / 2.f); }

@@ -52,6 +52,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <WarningLevel>Level3</WarningLevel>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
@@ -110,8 +111,24 @@
     <ClCompile Include="clipper.cpp" />
     <ClCompile Include="device.cpp" />
     <ClCompile Include="palette.cpp" />
+    <ClCompile Include="hdinterface.cpp" />
+    <ClCompile Include="hdfonts.cpp" />
+    <ClCompile Include="hdglyph.cpp" />
+    <ClCompile Include="hdlandscape.cpp" />
+    <ClCompile Include="hdfog.cpp" />
+    <ClCompile Include="hdlayer.cpp" />
+    <ClCompile Include="hdpack.cpp" />
+    <ClCompile Include="hdspritespatch.cpp" />
+    <ClCompile Include="importtable.cpp" />
+    <ClCompile Include="skipvideospatch.cpp" />
+    <ClCompile Include="inbetweenframes.cpp" />
+    <ClCompile Include="smoothmotionpatch.cpp" />
+    <ClCompile Include="interfacescalepatch.cpp" />
+    <ClCompile Include="testmode.cpp" />
+    <ClCompile Include="windowfocus.cpp" />
     <ClCompile Include="surface.cpp" />
     <ClCompile Include="techdemopatcher.cpp" />
+    <ClCompile Include="textencodingpatch.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ddrawreplacementpatch.h" />
@@ -154,8 +171,27 @@
     <ClInclude Include="clipper.h" />
     <ClInclude Include="device.h" />
     <ClInclude Include="palette.h" />
+    <ClInclude Include="hdcompose.h" />
+    <ClInclude Include="hdinterface.h" />
+    <ClInclude Include="hdfonts.h" />
+    <ClInclude Include="hdglyph.h" />
+    <ClInclude Include="hdlandscape.h" />
+    <ClInclude Include="parallel.h" />
+    <ClInclude Include="hdfog.h" />
+    <ClInclude Include="hdlayer.h" />
+    <ClInclude Include="hdpack.h" />
+    <ClInclude Include="hdspritespatch.h" />
+    <ClInclude Include="importtable.h" />
+    <ClInclude Include="skipvideospatch.h" />
+    <ClInclude Include="inbetweenframes.h" />
+    <ClInclude Include="smoothmotionpatch.h" />
+    <ClInclude Include="interfacescalepatch.h" />
+    <ClInclude Include="spriteframe.h" />
+    <ClInclude Include="testmode.h" />
+    <ClInclude Include="windowfocus.h" />
     <ClInclude Include="surface.h" />
     <ClInclude Include="techdemopatcher.h" />
+    <ClInclude Include="textencodingpatch.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\shared\shared.vcxproj">

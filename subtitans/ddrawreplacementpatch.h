@@ -20,6 +20,10 @@ public:
 	/// Optional; log which video is being prepared to play
 	/// </summary>
 	unsigned long VideoFormatCheckDetourAddress;
+	/// <summary>
+	/// Optional; without this call the game keeps drawing while the player uses another window. The mission goes on either way
+	/// </summary>
+	unsigned long BlockPictureCallAddress;
 	uint32_t DInputAbsolutePositioningDetourAddress;
 	bool ForceSoftwareRendering;
 	bool DInputReplacement;

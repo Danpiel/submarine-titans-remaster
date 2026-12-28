@@ -4,6 +4,7 @@
 #include "palette.h"
 #include "irenderer.h"
 #include "device.h"
+#include "windowfocus.h"
 
 using namespace DDraw;
 
@@ -236,8 +237,7 @@ uint32_t __stdcall Device::SetDisplayMode(uint32_t width, uint32_t height, uint3
 
 	// Gymnastics to keep firing window events. Only 'activate' when not in the foreground, to prevent flashes when running under Proton.
 	SetWindowPos(Global::GameWindow, nullptr, 0, 0, Global::MonitorWidth, Global::MonitorHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-	HWND foregroundWindow = GetForegroundWindow();
-	if (foregroundWindow != Global::GameWindow && foregroundWindow != Global::RenderWindow)
+	if (!Global::IsGameInFront() && !WindowFocus::HasPlayerLeft())
 		SetForegroundWindow(Global::GameWindow);
 
 	// RenderWindow must act as a click through overlay over the game window.

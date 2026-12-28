@@ -1,4 +1,5 @@
 #include "subtitans.h"
+#include "windowfocus.h"
 #include "surface.h"
 #include "softwarerenderer.h"
 
@@ -95,15 +96,16 @@ void SoftwareRenderer::Run()
 		// Render if event has been dispatched OR if the rendering will drop under 25fps as some screens like the loading screen do not dispatch the event
 		WaitForSingleObject(Global::RenderEvent, 40 - min(drawTime, 40));
 
+		WindowFocus::HoldCursor();
+
 		Mutex.lock();
 
 		// Not initialized
 		if (PrimarySurface == nullptr)
 			continue;
 
-		// Stop rendering if the game isn't being focussed on
-		HWND foregroundWindow = GetForegroundWindow();
-		if (foregroundWindow != Global::GameWindow && foregroundWindow != Global::RenderWindow)
+		// The picture must not freeze while the player uses another window next to the game
+		if (!Global::IsGameVisible())
 			continue;
 
 		// Prevent flickering caused by palette changes

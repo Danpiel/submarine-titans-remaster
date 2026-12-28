@@ -3,6 +3,9 @@
 #include "openglrenderer.h"
 #include "softwarerenderer.h"
 #include "input.h"
+#include "testmode.h"
+#include "windowfocus.h"
+#include "interfacescalepatch.h"
 #include "ddrawreplacementpatch.h"
 
 namespace DDrawCreateDetour {
@@ -46,16 +49,6 @@ namespace WindowRegisterClassDetour {
 	{
 		switch (message)
 		{
-			case WM_WINDOWPOSCHANGING:
-			{
-				TRACELOG("%s %s\n", __FUNCTION__, "WM_WINDOWPOSCHANGING");
-
-				if (GetForegroundWindow() == hWnd)
-				{
-					RECT rect { 0, 0 , Global::InternalWidth, Global::InternalHeight };
-					ClipCursor(&rect);
-				}
-			} break;
 			case WM_MOUSEMOVE:
 				Global::MouseInformation.x = (int16_t)(lParam & 0xFFFF);
 				Global::MouseInformation.y = (int16_t)(lParam >> 16);			
@@ -121,7 +114,9 @@ namespace WindowRegisterClassDetour {
 					case VK_MENU:
 						if (GetAsyncKeyState(VK_LMENU) & 0x8000) Global::KeyboardInformation.keyPressed[DInput::KEY_LEFTALT] = Global::KeyPressedFlag;
 						if (GetAsyncKeyState(VK_RMENU) & 0x8000) Global::KeyboardInformation.keyPressed[DInput::KEY_RIGHTALT] = Global::KeyPressedFlag;
+#if _DEBUG // Alt + Shift is how many players change the language of the keyboard
 						if (Global::KeyboardInformation.keyPressed[DInput::KEY_LEFTSHIFT]) Global::ImGuiEnabled = !Global::ImGuiEnabled;
+#endif
 						break;
 					case VK_CONTROL:
 						if (GetAsyncKeyState(VK_LCONTROL) & 0x8000) Global::KeyboardInformation.keyPressed[DInput::KEY_LEFTCTRL] = Global::KeyPressedFlag;
@@ -136,23 +131,8 @@ namespace WindowRegisterClassDetour {
 						break;
 				} break;
 			case WM_ACTIVATEAPP:
-			{
-				memset(&Global::KeyboardInformation, 0, sizeof(Global::_KeyboardInformation));
-				Global::MouseInformation.lPressed = Global::KeyReleasedFlag;
-				Global::MouseInformation.rPressed = Global::KeyReleasedFlag;
-				Global::MouseInformation.mPressed = Global::KeyReleasedFlag;
-				Global::MouseInformation.xPressed = Global::KeyReleasedFlag;
-				
-				if (wParam == 1)
-				{
-					RECT rect{ 0, 0 , Global::InternalWidth, Global::InternalHeight };
-					ClipCursor(&rect);
-				}
-				else
-				{
-					ClipCursor(nullptr); // Free the cursor
-				}
-			} break;
+				WindowFocus::OnDelivered();
+				break;
 			default:
 				break;
 		}
@@ -164,6 +144,8 @@ namespace WindowRegisterClassDetour {
 	{
 		WndProc = wndClass->lpfnWndProc;
 		wndClass->lpfnWndProc = WndProcDetour;
+		if (TestMode::IsActive())
+			wndClass->lpszClassName = TestMode::WindowClassName;
 		return RegisterClassA(wndClass);
 	}
 
@@ -182,6 +164,7 @@ namespace WindowCreateDetour {
 
 	// Function variables
 	static bool ForceSoftwareRendering = false;
+	constexpr UINT PassFocusMessage = WM_APP + 1;
 
 	static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 	{
@@ -191,6 +174,13 @@ namespace WindowCreateDetour {
 				return MA_NOACTIVATE;
 			case WM_NCHITTEST:
 				return HTTRANSPARENT;
+			case WM_SETFOCUS:
+				PostMessage(hwnd, PassFocusMessage, 0, 0); // The keys belong to the window of the game
+				return 0;
+			case PassFocusMessage:
+				SetForegroundWindow(Global::GameWindow);
+				SetFocus(Global::GameWindow);
+				return 0;
 			default:
 				return DefWindowProc(hwnd, uMsg, wParam, lParam);
 		}
@@ -215,7 +205,7 @@ namespace WindowCreateDetour {
 			L"SubTitansOverlay",
 			L"SubTitans Overlay",
 			WS_POPUP,
-			0, 0,
+			TestMode::IsActive() ? TestMode::GetRenderWindowPosition() : 0, 0,
 			Global::MonitorWidth,
 			Global::MonitorHeight,
 			Global::GameWindow, // Parent
@@ -262,10 +252,24 @@ namespace WindowCreateDetour {
 		Global::Backend = renderer;
 	}
 
+	static HWND __stdcall CreateGameWindow(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD style, int x, int y, int width, int height, HWND parent, HMENU menu, HINSTANCE instance, LPVOID parameter)
+	{
+		if (TestMode::IsActive())
+			return TestMode::CreateGameWindow(exStyle, className, title, style, width, height, parent, menu, instance, parameter);
+
+		return CreateWindowExA(exStyle, className, title, style, x, y, width, height, parent, menu, instance, parameter);
+	}
+
 	static __declspec(naked) void Implementation()
 	{
-		__asm call [CreateWindowExA];
+		__asm call [CreateGameWindow];
 		__asm mov [Global::GameWindow], eax;
+
+		__asm push eax; // Preserve
+		__asm push eax;
+		__asm call [WindowFocus::Attach];
+		__asm add esp, 4;
+		__asm pop eax; // Restore
 
 		__asm push eax; // Preserve
 		__asm call [CreateRenderer];
@@ -300,10 +304,25 @@ namespace DInputAbsolutePositioning {
 	static unsigned long JmpFromAddress = 0;
 	static unsigned long JmpBackAddress = 0;
 
+	static int32_t X = 0;
+	static int32_t Y = 0;
+
+	static void __cdecl ReadPosition()
+	{
+		X = Global::MouseInformation.x;
+		Y = Global::MouseInformation.y;
+		InterfaceScale::TranslateMouse(&X, &Y);
+	}
+
 	static __declspec(naked) void Implementation()
 	{
-		__asm mov edi, [Global::MouseInformation.x];
-		__asm mov edx, [Global::MouseInformation.y];
+		__asm pushad;
+		__asm pushfd;
+		__asm call [ReadPosition];
+		__asm popfd;
+		__asm popad;
+		__asm mov edi, [X];
+		__asm mov edx, [Y];
 		__asm jmp [JmpBackAddress];
 	}
 }
@@ -404,6 +423,7 @@ DDrawReplacementPatch::DDrawReplacementPatch()
 	WindowCreateDetourAddress = 0;
 	WindowResizeDetourAddress = 0;
 	VideoFormatCheckDetourAddress = 0;
+	BlockPictureCallAddress = 0;
 	VideoScalingAddress = 0;
 	DInputAbsolutePositioningDetourAddress = 0;
 	ForceSoftwareRendering = false;
@@ -575,6 +595,13 @@ bool DDrawReplacementPatch::Apply()
 			return false;
 	}
 
+	if (BlockPictureCallAddress != 0)
+	{
+		unsigned char noCall[] = { 0x90, 0x90, 0x90, 0x90, 0x90, 0x90 }; // push eax and call
+		if (!MemoryWriter::Write(BlockPictureCallAddress, noCall, sizeof(noCall)))
+			return false;
+	}
+
 	VideoScalingDetour::JmpFromAddress = VideoScalingAddress;
 	VideoScalingDetour::JmpBackAddress = VideoScalingDetour::JmpFromAddress + VideoScalingDetour::DetourSize;
 	if (!Detour::Create(VideoScalingDetour::JmpFromAddress, VideoScalingDetour::DetourSize, (unsigned long)VideoScalingDetour::Implementation))
@@ -595,10 +622,12 @@ bool DDrawReplacementPatch::Apply()
 		BuildKeyLookupTable();
 	}
 
+	if (!WindowFocus::Apply())
+		GetLogger()->Warning("%s the videos keep the messages about the focus\n", __FUNCTION__);
+
 	SetProcessDPIAware();
 	// Reset DPI unaware values
-	Global::MonitorWidth = GetSystemMetrics(SM_CXSCREEN);
-	Global::MonitorHeight = GetSystemMetrics(SM_CYSCREEN);
+	Global::UpdateMonitorSize();
 
 	return true;
 }

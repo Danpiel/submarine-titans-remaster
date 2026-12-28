@@ -1,4 +1,5 @@
 #include "subtitans.h"
+#include "smoothmotionpatch.h"
 #include "sleepwellpatch.h"
 
 namespace SleepWell {
@@ -6,6 +7,7 @@ namespace SleepWell {
 	constexpr unsigned long DetourSize = 5;
 	static unsigned long JmpFromAddress = 0;
 	static unsigned long JmpBackAddress = 0;
+	static unsigned long JmpMessageLoopAddress = 0;
 	static unsigned long FrameLimitMemoryAddress = 0;
 
 	// Function specific variables
@@ -15,8 +17,12 @@ namespace SleepWell {
 	static HANDLE* RenderEvent = nullptr;
 
 #define FrameLimit *(unsigned long*)FrameLimitMemoryAddress
-	void __stdcall SleepHandler()
+	// Returns whether it's time for the next step of the game
+	bool __stdcall SleepHandler()
 	{
+		if (SmoothMotion::IsActive())
+			return SmoothMotion::Wait();
+
 		if (RenderEvent)
 			SetEvent(*RenderEvent);
 
@@ -32,6 +38,8 @@ namespace SleepWell {
 
 		// Try to prevent negative effect of sleep inaccuracy
 		PreviousTime += FrameLimit;
+
+		return true;
 	}
 #undef FrameLimit
 
@@ -39,12 +47,17 @@ namespace SleepWell {
 	{
 		// Previous instruction is an __stdcall, expect ecx, ebx and flags to be trashed
 		__asm call [SleepHandler];
+		__asm test al, al;
+		__asm je MESSAGE_LOOP;
 
 		// Restore original code
 		__asm mov eax, dword ptr ds:[esi + 0x20];
 		__asm test eax, eax;
 
 		__asm jmp [JmpBackAddress];
+
+	MESSAGE_LOOP:
+		__asm jmp [JmpMessageLoopAddress];
 	}
 }
 
@@ -55,6 +68,7 @@ SleepWellPatch::SleepWellPatch()
 	DetourAddress = 0;
 	FrameLimitMemoryAddress = 0;
 	DisableOriginalLimiterSleepAddress = 0;
+	MessageLoopAddress = 0;
 }
 
 SleepWellPatch::~SleepWellPatch()
@@ -73,6 +87,7 @@ bool SleepWellPatch::Apply()
 
 	SleepWell::JmpFromAddress = DetourAddress;
 	SleepWell::JmpBackAddress = SleepWell::JmpFromAddress + SleepWell::DetourSize;
+	SleepWell::JmpMessageLoopAddress = MessageLoopAddress;
 	SleepWell::FrameLimitMemoryAddress = FrameLimitMemoryAddress;
 
 	if (!Detour::Create(SleepWell::JmpFromAddress, SleepWell::DetourSize, (unsigned long)SleepWell::Implementation))

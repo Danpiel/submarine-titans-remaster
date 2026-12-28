@@ -1,67 +1,51 @@
-# SubTitans ![GitHub all releases](https://img.shields.io/github/downloads/UnknownException/SubTitans/total)
-## Unofficial patch for Submarine Titans
+# Submarine Titans Remaster
 
-### Requirements
-* Windows 11 or a Linux distribution with Wine or Proton
-* Retail v1.1 or GOG v1.1
+An unofficial patch for **Submarine Titans** (Ellipse Studios, 2000) that makes the game run and look right on today's computers.
+It changes no rules, units or missions. It is made for the **GOG version 1.1.0** and needs your own copy of the game.
 
-> Support for v1.0, Demo, and the Technology Demo is limited.
-> These versions are not actively tested, and some features may be missing.
+*[По-русски](README.ru.md)*
 
-### Instructions
-1. Copy & paste d3drm.dll, subtitans.dll and subtitans.ini into your Submarine Titans folder.
-2. Open STConfig.exe and select 1280x1024.
-3. Run the game.
+## What it does
 
-> **For Steam users**: At least start the game once before applying this patch. steam_installscript.vdf will not be applied if you skip this step.
+* Starts on Windows 11 without a wrapper or a compatibility mode
+* Wide screen in the resolution of your monitor. Screens wider than 16:9 show 16:9 with black bars
+* Interface scale (panel, windows, text) set separately from the map, up to 300 % on a 4K screen
+* Smooth motion: movement, turns, scrolling and animations are drawn between the steps of the game, at the rate of the monitor
+* Smooth scaling of the picture instead of hard pixels
+* Alt+Tab: the game keeps showing its picture while you use another window. The mouse stays inside the game while it is in front
+* Shows Russian texts right on any Windows
+* Can skip the videos
+* A settings window in English and Russian
 
-### Features
-* Support for any resolution in-game (tested up to 3840x2160)
-* OpenGL and Software rendering replacement for DirectDraw to improve compatibility and performance
-* DInput replacement
-* Improved scrolling
-* Added mission skip cheat (Retail/GOG v1.1; workaround for progression bugs)
-* Fixes various internal errors
-* Fixes alt-tab crashes
-* Fixes video issues
-* Support for display scaling
-* Palette color fix
+## Install
 
-### Known bugs
-* Regions next to the in-game command panel aren't selectable/clickable.
+1. Download `Setup.exe` from the [releases](../../releases) and start it. Windows may warn about it, because the file is not signed.
+2. Choose the folder of the game. By default the patch goes into a **copy** of the game and the original stays as it is.
+3. Start the game with the shortcut **Submarine Titans Remaster**, not with `ST.exe`. The other shortcut opens the settings.
 
-## Question and Answers
-### How to update Submarine Titans to version 1.1?
-> Windows: https://steamcommunity.com/sharedfiles/filedetails/?id=2129291420 \
-> Linux: See [PROTON-v1_0-v_1_1.md](PROTON-v1_0-v1_1.md)
+The installer can switch on DirectPlay, a part of Windows the game needs. That asks for administrator rights.
 
-### Why am I getting MSVCP140.dll errors?
-> You're missing some libraries on your computer, you'll need to install the Visual C++ redistributable provided by Microsoft. \
-> vc_redist.x86.exe ( https://aka.ms/vc14/vc_redist.x86.exe )
+To remove the patch, start the installer or the removal shortcut in the folder of the game. It puts the original files back and keeps your saved games.
 
-### I've got a problem in-game with my mouse and/or keyboard.
-> Open SubTitans.ini and set CustomInput to *false*. \
-> This will turn off the DInput reimplementation. 
+## What is not in here
 
-### How can I use a custom or GOG's DDraw wrapper?
-> Open SubTitans.ini and set Renderer to **1**.
-> 
-> Only the OpenGL renderer and Software renderer are tested while developing this patch. \
-> Custom wrappers might introduce new issues, please validate if issues you observe also occur under the OpenGL/Software renderer.
+No files of the game, no translation and no high resolution pictures. The patch can show such pictures (`hd\*.hdp`, `HdSprites` in `subtitans.ini`),
+but they are made from the artwork of the game, so they are not part of this repository. The soft fog of war (`SmoothFog`) only works together with them.
 
-### The Submarine Titans (technology) demo crashes with or without this patch.
-> The support for the demo versions of Submarine Titans is bare minimum. Please don't report issues regarding the demo, it will be ignored.
+## Build
 
-### Why would I want to enable the experimental ASLR/DEP option?
-> Many (older) applications have inherent vulnerabilities, and exposing them over the internet (such as in multiplayer modes) increases the attack vector by a huge margin.
-> 
-> By enabling **ASLR (Address Space Layout Randomization)** and **DEP (Data Execution Prevention)**, you tighten security by making the application's memory space less predictable. While this doesn't patch the vulnerabilities within the game itself, it makes them significantly harder for an attacker to successfully exploit
+Needs Visual Studio 2022 or its Build Tools with C++ for x86, Python 3.11 and 7-Zip.
 
-### How do I use the mission skip cheat?
-> Load the mission you want to skip and write 'orbiton' without quotes in the chatbox. \
-> Exit to the menu and select a random campaign to start the next mission.
+```
+msbuild SubTitans.sln /p:Configuration=Release /p:Platform=x86 /p:PlatformToolset=v143
+python installer/build.py Release out
+```
 
-### How do I uninstall the patch?
-> Deleting SubTitans.dll will disable the in-game patches.
-> 
-> Do **NOT** delete d3drm.dll, the game will stop working without it.
+`out\Setup.exe` is the installer. `installer/test.py` checks installing, updating, interrupting and removing on copies of the game.
+
+## Thanks
+
+This is built on [SubTitans](https://github.com/UnknownException/SubTitans) by Max Visser (UnknownException), whose history is kept here.
+Its own description is in [docs/SubTitans.md](docs/SubTitans.md). Both are under the [MIT licence](LICENSE).
+
+Submarine Titans belongs to its owners. This project is not connected with them.

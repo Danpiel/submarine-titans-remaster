@@ -1,10 +1,14 @@
 #include "subtitans.h"
 #include "irenderer.h"
 #include "surface.h"
+#include "hdlandscape.h"
+#include <algorithm>
 
 using namespace DDraw;
 static int s_surfaceCounter = 0;
 static Surface* s_primarySurface = nullptr; // For palettes
+static std::vector<Surface*> s_surfaces;
+static std::mutex s_surfacesMutex;
 
 static SurfaceDescription CopyDescription(SurfaceDescription* description)
 {
@@ -73,6 +77,10 @@ Surface::Surface(SurfaceDescription* description)
 	SurfaceBuffer = new uint8_t[Stride * Height];
 	memset(SurfaceBuffer, 0, Stride * Height);
 
+	s_surfacesMutex.lock();
+	s_surfaces.push_back(this);
+	s_surfacesMutex.unlock();
+
 	AttachedClipper = nullptr;
 	AttachedPalette = nullptr;
 
@@ -96,6 +104,12 @@ Surface::~Surface()
 		s_primarySurface = nullptr;
 	}
 
+	HdLandscape::ForgetScene(this);
+
+	s_surfacesMutex.lock();
+	s_surfaces.erase(std::remove(s_surfaces.begin(), s_surfaces.end(), this), s_surfaces.end());
+	s_surfacesMutex.unlock();
+
 	if (MemoryDeviceContext.first)
 	{
 		auto bitmap = SelectObject(MemoryDeviceContext.first, MemoryDeviceContext.second);
@@ -110,6 +124,53 @@ Surface::~Surface()
 		AttachedPalette->Release();
 
 	delete[] SurfaceBuffer;
+}
+
+HdLayer& Surface::GetHdLayer()
+{
+	if (!Hd)
+		Hd.reset(new HdLayer(Width, Height));
+
+	return *Hd;
+}
+
+void Surface::CopyHdLayer(const Surface* source, const RECT& sourceRectangle, int32_t left, int32_t top)
+{
+	if (source->Hd)
+		source->Hd->RemoveOverwritten(source->SurfaceBuffer, source->Stride, sourceRectangle);
+
+	if (source->Hd && !source->Hd->IsEmpty())
+	{
+		GetHdLayer().CopyFrom(*source->Hd, sourceRectangle, left, top);
+		if (HdLandscape::IsScene(source))
+			Hd->SetClear({ left, top, left + sourceRectangle.right - sourceRectangle.left, top + sourceRectangle.bottom - sourceRectangle.top });
+	}
+	else if (Hd)
+		Hd->Clear({ left, top, left + sourceRectangle.right - sourceRectangle.left, top + sourceRectangle.bottom - sourceRectangle.top });
+}
+
+Surface* Surface::FindByBuffer(const uint8_t* surfaceBuffer)
+{
+	std::lock_guard<std::mutex> lock(s_surfacesMutex);
+	for (Surface* surface : s_surfaces)
+	{
+		if (surface->SurfaceBuffer == surfaceBuffer)
+			return surface;
+	}
+
+	return nullptr;
+}
+
+Surface* Surface::FindByPixel(const uint8_t* pixel)
+{
+	std::lock_guard<std::mutex> lock(s_surfacesMutex);
+	for (Surface* surface : s_surfaces)
+	{
+		if (pixel >= surface->SurfaceBuffer && pixel < surface->SurfaceBuffer + (size_t)surface->Stride * surface->Height)
+			return surface;
+	}
+
+	return nullptr;
 }
 
 // IUnknown
@@ -189,6 +250,9 @@ uint32_t FillColorBlt(Surface* surface, const RECT* destinationRect, const uint3
 				destination += surface->Stride;
 			}
 		}
+
+		if (surface->Hd)
+			surface->Hd->Clear(*destinationRect);
 	}
 #if _DEBUG
 	else
@@ -282,6 +346,8 @@ uint32_t __stdcall Surface::Blt(RECT* destinationRect, IDDrawSurface4* sourceDDS
 
 	if (IsPrimary()) 
 		PrimaryDrawMutex.lock();
+
+	CopyHdLayer(sourceSurface, *sourceRect, destinationRect->left, destinationRect->top);
 
 	// Quick copy (Only if full width and starts at the upper left corner)
 	if (sourceRect->top == 0 && destinationRect->top == 0
@@ -541,7 +607,12 @@ uint32_t __stdcall Surface::Unlock(RECT* rect)
 	TRACELOG("%s (%i)\n", __FUNCTION__, Identifier);
 
 	if (IsPrimary())
+	{
+		// Videos that fill the whole screen (sfi.avi, 640x480) are written through Lock/Unlock only,
+		// there are no bars to clear, so neither Blt nor a color fill ever marks the surface as valid.
+		IsPrimaryValid = true;
 		PrimaryDrawMutex.unlock();
+	}
 
 	return ResultCode::Ok; 
 }

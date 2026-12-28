@@ -30,6 +30,8 @@ public:
 	}
 
 	virtual bool Create() = 0;
+	Surface* GetPrimarySurface() { return PrimarySurface; }
+
 	virtual void OnCreatePrimarySurface(Surface* primarySurface) = 0;
 	virtual void OnDestroyPrimarySurface() = 0;
 

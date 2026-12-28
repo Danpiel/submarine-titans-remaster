@@ -36,4 +36,8 @@ public:
 	unsigned long RepositionBriefingDetourAddress;
 
 	unsigned long CurrentScreenWidthAddress;
+
+	// Optional: without them the player has to choose the native resolution in the game
+	unsigned long MissionResolutionDetourAddress;
+	unsigned long ResolutionSettingAddress;
 };

@@ -1,0 +1,36 @@
+# test.py <case> <Setup.exe> <original game> <folder with a copy of it>: one case of installing and removing. Prints what differs from the original at the end.
+import sys,os,re,time,hashlib,subprocess,shutil
+case,exe,orig,d=sys.argv[1:5]; d=os.path.abspath(d); orig=os.path.abspath(orig)
+def run(*a,kill=None):
+    p=subprocess.Popen([exe,*a],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    if kill is not None:
+        time.sleep(kill)
+        if p.poll() is None: p.kill(); print(f'  killed after {kill} s, the last step:',p.communicate()[0].decode().strip().split('\n')[-1]); return
+        print('  was done before the kill')
+    o=p.communicate()[0].decode().strip(); print('  code',p.returncode,'|',o.replace('\n',' | ')); return p.returncode
+def files(r): return {os.path.relpath(os.path.join(a,f),r):hashlib.file_digest(open(os.path.join(a,f),'rb'),'md5').hexdigest() for a,_,fs in os.walk(r) for f in fs}
+def dirs(r): return {os.path.relpath(os.path.join(a,x),r) for a,ds,_ in os.walk(r) for x in ds}
+def ini(**k):
+    p=d+'/subtitans.ini'; t=open(p,encoding='utf-8').read()
+    for n,v in k.items(): t=re.sub(rf'(?m)^{n}=.*$',f'{n}={v}',t)
+    open(p,'w',encoding='utf-8',newline='').write(t)
+def show(): print('  settings',dict(re.findall(r'(?m)^(Width|HdSprites|NativeResolution|SkipVideos)=(.*)$',open(d+'/subtitans.ini',encoding='utf-8').read())),'language',lang())
+def lang():
+    h=lambda p: hashlib.md5(open(p,'rb').read()).digest() if os.path.exists(p) else None
+    m='/ST_String.dll'; return next((c for c in ('ru','en') if h(d+f'/lang/{c}'+m)==h(d+m)),'original')
+def same(what):
+    a,b=files(orig),files(d); x=sorted(k for k in a.keys()|b.keys() if a.get(k)!=b.get(k)); y=dirs(orig)^dirs(d); print('  ',what,': the same as the original,' if not x and not y else 'DIFFERENT',len(b),'files',x[:8],sorted(y)[:8])
+N=('--no-shortcuts','--no-directplay'); print(case)
+if case=='update':      # the user has changed settings and language: installing again keeps them
+    ini(Width=1280,Height=720,SkipVideos='true',NativeResolution='false'); shutil.copytree(d+'/lang/en',d,dirs_exist_ok=True); open(d+'/subtitans.log','w').write('x'); show(); run('--install',d,*N); show(); run('--remove',d); same('removed')
+if case=='add':         # first without graphics and Russian, then with them
+    show(); run('--install',d,*N); show(); run('--remove',d); same('removed'); print('  again:',end=''); run('--remove',d)
+if case=='locked':      # another program holds a file of the game
+    import ctypes; k=ctypes.WinDLL('kernel32'); k.CreateFileW.restype=ctypes.c_void_p; h=k.CreateFileW(d+'\\data\\TASKS.DKD',0x80000000,1,None,3,0,None); run('--install',d,*N); k.CloseHandle(ctypes.c_void_p(h)); same('after the failure'); run('--install',d,*N); show(); run('--remove',d); same('removed')
+if case=='killed':      # power cut at several moments, then taking back or going on
+    for s in (.35,.7,1.2,3,8,14):
+        run('--install',d,*N,kill=s); st=os.path.exists(d+'/remaster/files.txt'); print('  list of changes there:',st)
+        if st: run('--remove',d); same('removed')
+        else: x=files(d); a=files(orig); print('   game untouched:',all(x.get(k)==v for k,v in a.items()),'left:',sorted(set(x)-set(a))[:3])
+    run('--install',d,*N,kill=10); run('--install',d,*N); show()
+    b=files(d); print('   lost backup:',end=''); os.rename(d+'/remaster/backup/system/inter.DKD',d+'/x'); run('--remove',d); c=files(d); c.pop('x'); b.pop(r'remaster\backup\system\inter.DKD'); print('   nothing touched:',b==c); os.rename(d+'/x',d+'/remaster/backup/system/inter.DKD'); run('--remove',d); same('removed')

@@ -1,4 +1,5 @@
 #include "subtitans.h"
+#include "testmode.h"
 #include "steampatcher.h"
 #include "steampatchedpatcher.h"
 #include "gogpatcher.h"
@@ -146,17 +147,40 @@ namespace Global
 	IRenderer* Backend = nullptr;
 
 	bool RetroShader = false;
+	bool SmoothFog = false;
 	std::atomic<bool> ImGuiEnabled = false;
 
 	_MouseInformation MouseInformation;
 	_KeyboardInformation KeyboardInformation;
 
+	bool IsGameInFront()
+	{
+		if (TestMode::IsActive())
+			return TestMode::HasFocus();
+
+		HWND foregroundWindow = GetForegroundWindow();
+		return foregroundWindow == GameWindow || foregroundWindow == RenderWindow;
+	}
+
+	bool IsGameVisible()
+	{
+		return TestMode::IsActive() || (IsWindowVisible(RenderWindow) && !IsIconic(GameWindow));
+	}
+
+	void UpdateMonitorSize()
+	{
+		MonitorWidth = GetSystemMetrics(SM_CXSCREEN);
+		MonitorHeight = GetSystemMetrics(SM_CYSCREEN);
+
+		if (TestMode::IsActive())
+			TestMode::ReplaceScreenSize(MonitorWidth, MonitorHeight);
+	}
+
 	static void Init()
 	{
 		InternalWidth = 800;
 		InternalHeight = 600;
-		MonitorWidth = GetSystemMetrics(SM_CXSCREEN);
-		MonitorHeight = GetSystemMetrics(SM_CYSCREEN);
+		UpdateMonitorSize();
 		RenderWidth = MonitorWidth;
 		RenderHeight = MonitorHeight;
 
@@ -382,6 +406,9 @@ extern "C" void __stdcall InitializeLibrary(unsigned long gameVersion)
 {
 	Global::Init();
 
+	if (TestMode::IsActive())
+		TestMode::HideMessages();
+
 	GetLogger()->Informational("Compilation Date: %s\n", __TIMESTAMP__);
 
 	if (HandleASLRAndDEPConfiguration(gameVersion))
@@ -406,7 +433,7 @@ extern "C" void __stdcall InitializeLibrary(unsigned long gameVersion)
 	g_GamePatcher->Configure();
 
 	GetLogger()->Informational("Applying patches\n");
-	if (!g_GamePatcher->Apply())
+	if (!g_GamePatcher->Apply() || (TestMode::IsActive() && !TestMode::Apply()))
 	{
 		GetLogger()->Critical("Failed to apply patches\n");
 		return Exit();

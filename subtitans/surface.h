@@ -2,6 +2,8 @@
 #include "iddraw4.h"
 #include "clipper.h"
 #include "palette.h"
+#include "hdlayer.h"
+#include <memory>
 
 class Surface : public DDraw::IDDrawSurface4 {
 public:
@@ -82,6 +84,14 @@ public:
 	std::atomic_bool IsPrimaryValid;
 
 	Palette* AttachedPalette;
+
+	// High resolution pixels, only exists for the surfaces that ever had them
+	std::unique_ptr<HdLayer> Hd;
+	HdLayer& GetHdLayer();
+	void CopyHdLayer(const Surface* source, const RECT& sourceRectangle, int32_t left, int32_t top); // Before the pixels are copied
+
+	static Surface* FindByBuffer(const uint8_t* surfaceBuffer);
+	static Surface* FindByPixel(const uint8_t* pixel);
 
 	const bool IsPrimary() const { return (Description.flags & DDraw::SurfaceDescriptionFlag::Caps) && (Description.caps.caps[0] & DDraw::SurfaceCapsFlag::Primary); }
 };

@@ -324,6 +324,24 @@ namespace NativeResolution{
 			__asm jmp [JmpBackAddress];
 		}
 	}
+
+	namespace MissionResolution {
+		// Every player has a resolution of their own, 800x600 at first. A mission is about to switch to it here.
+
+		// Detour variables
+		constexpr unsigned long DetourSize = 6;
+		static unsigned long JmpFromAddress = 0;
+		static unsigned long JmpBackAddress = JmpFromAddress + DetourSize;
+		static unsigned long ResolutionSettingAddress = 0;
+
+		__declspec(naked) void Implementation()
+		{
+			__asm mov edx, [ResolutionSettingAddress];
+			__asm mov byte ptr ds:[edx], 2; // 0: 800x600, 1: 1024x768, 2: 1280x1024, now native
+			__asm mov edx, dword ptr ds:[edx];
+			__asm jmp [JmpBackAddress];
+		}
+	}
 }
 
 NativeResolutionPatch::NativeResolutionPatch()
@@ -356,6 +374,9 @@ NativeResolutionPatch::NativeResolutionPatch()
 	RepositionBriefingDetourAddress = 0;
 
 	CurrentScreenWidthAddress = 0;
+
+	MissionResolutionDetourAddress = 0;
+	ResolutionSettingAddress = 0;
 }
 
 NativeResolutionPatch::~NativeResolutionPatch()
@@ -489,6 +510,15 @@ bool NativeResolutionPatch::Apply()
 	NativeResolution::RepositionBriefing::CurrentScreenWidthAddress = CurrentScreenWidthAddress;
 	if (!Detour::Create(NativeResolution::RepositionBriefing::JmpFromAddress, NativeResolution::RepositionBriefing::DetourSize, (unsigned long)NativeResolution::RepositionBriefing::Implementation))
 		return false;
+
+	if (MissionResolutionDetourAddress && ResolutionSettingAddress)
+	{
+		NativeResolution::MissionResolution::JmpFromAddress = MissionResolutionDetourAddress;
+		NativeResolution::MissionResolution::JmpBackAddress = NativeResolution::MissionResolution::JmpFromAddress + NativeResolution::MissionResolution::DetourSize;
+		NativeResolution::MissionResolution::ResolutionSettingAddress = ResolutionSettingAddress;
+		if (!Detour::Create(NativeResolution::MissionResolution::JmpFromAddress, NativeResolution::MissionResolution::DetourSize, (unsigned long)NativeResolution::MissionResolution::Implementation))
+			return false;
+	}
 
 	return true;
 }

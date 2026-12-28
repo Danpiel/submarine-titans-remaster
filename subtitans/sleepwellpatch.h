@@ -13,4 +13,5 @@ public:
 	unsigned long DetourAddress;
 	unsigned long FrameLimitMemoryAddress;
 	unsigned long DisableOriginalLimiterSleepAddress;
+	unsigned long MessageLoopAddress; // Goes on with the window messages, without a step of the game
 };
