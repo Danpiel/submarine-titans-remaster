@@ -3,7 +3,11 @@
 An unofficial patch for **Submarine Titans** (Ellipse Studios, 2000) that makes the game run and look right on today's computers.
 It changes no rules, units or missions. It is made for the **GOG version 1.1.0** and needs your own copy of the game.
 
-*[По-русски](README.ru.md)*
+*[По-русски](README.ru.md)* · **[Download](../../releases/latest)** · **[Guide](docs/GUIDE.md)**: installing, all settings, problems
+
+![A mission in wide screen with a larger interface](docs/images/game.jpg)
+
+*2560×1440 with the interface at 150%, taken with the version from this page*
 
 ## What it does
 
@@ -19,13 +23,16 @@ It changes no rules, units or missions. It is made for the **GOG version 1.1.0**
 
 ## Install
 
-1. Download `Setup.exe` from the [releases](../../releases) and start it. Windows may warn about it, because the file is not signed.
-2. Choose the folder of the game. By default the patch goes into a **copy** of the game and the original stays as it is.
-3. Start the game with the shortcut **Submarine Titans Remaster**, not with `ST.exe`. The other shortcut opens the settings.
+1. Install [Submarine Titans from GOG](https://www.gog.com/game/submarine_titans).
+2. Download `Setup.exe` from the [latest release](../../releases/latest) and start it. Windows may warn about it, because the file is not signed.
+3. Choose the folder of the game. By default the patch goes into a **copy** of the game and the original stays as it is.
+4. Start the game with the shortcut **Submarine Titans Remaster**, not with `ST.exe`. The other shortcut opens the settings.
 
 The installer can switch on DirectPlay, a part of Windows the game needs. That asks for administrator rights.
 
 To remove the patch, start the installer or the removal shortcut in the folder of the game. It puts the original files back and keeps your saved games.
+
+More in the [guide](docs/GUIDE.md): every setting, updating, removing and what to do when something doesn't work.
 
 ## What is not in here
 
