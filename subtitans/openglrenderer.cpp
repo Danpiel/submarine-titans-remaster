@@ -5,6 +5,8 @@
 #include "hdlandscape.h"
 #include "hdfog.h"
 #include "interfacescalepatch.h"
+#include "smoothmotionpatch.h"
+#include "menurenderer.h"
 #include "openglrenderer.h"
 
 #include "glew/include/GL/glew.h"
@@ -855,6 +857,16 @@ void OpenGLRenderer::Run()
 
 	InterfaceScale::Allow();
 
+	MenuRenderer menu;
+	if (MenuBackground::IsEnabled() && !menu.Create())
+		MenuBackground::Enable(false, false);
+
+	const double menuPicturePeriod = SmoothMotion::GetPicturePeriod(GetConfiguration()->GetInt32(L"FEATURE", L"SmoothMotionRate", 0));
+	MenuRenderer::Screen menuScreen = {};
+	bool isPictureNew = false; // The game has drawn since the last one
+	uint32_t pictureChanges = 0;
+	uint32_t lastBlank = 0;
+
 	InitImGui();
 
 	RenderInformation = Global::GetRenderInformation();
@@ -874,6 +886,7 @@ void OpenGLRenderer::Run()
 		Mutex.unlock();
 
 		uint32_t drawTime = timeGetTime();
+		const double pictureStart = MenuBackground::Now();
 
 		// Clear
 		glClear(GL_COLOR_BUFFER_BIT);
@@ -881,7 +894,11 @@ void OpenGLRenderer::Run()
 		if (surfaceBuffer)
 		{
 			// Upload the surface. Re-allocate only when the resolution or bit depth changed
-			if (currentBitsPerPixel == 8)
+			if (menu.IsShown() && !isPictureNew)
+			{
+				// The background moves on
+			}
+			else if (currentBitsPerPixel == 8)
 			{
 				glActiveTexture(GL_TEXTURE0);
 				glBindTexture(GL_TEXTURE_2D, surfaceTextureId);
@@ -1011,7 +1028,12 @@ void OpenGLRenderer::Run()
 				glBindTexture(GL_TEXTURE_2D, 0);
 			}
 
-			glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+			if (menu.IsShown())
+				menu.Draw(menuScreen, paletteBuffer, isPictureNew, shaderProgram8BitId);
+			else
+				glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+
+			isPictureNew = false;
 			refreshGLTexture = false;
 		}
 
@@ -1031,6 +1053,13 @@ void OpenGLRenderer::Run()
 			if (currentBitsPerPixel == 8)
 				glUniform1i(glGetUniformLocation(shaderProgram8BitId, "hasHdLayer"), isHd && hdFrame.HasPixels ? 1 : 0);
 
+			if (menu.IsShown() && isHd)
+			{
+				menu.Draw(menuScreen, paletteBuffer, false, shaderProgram8BitId);
+				return;
+			}
+
+			glClear(GL_COLOR_BUFFER_BIT);
 			glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
 		});
 
@@ -1039,7 +1068,11 @@ void OpenGLRenderer::Run()
 		drawTime = timeGetTime() - drawTime;
 
 		// Render if event has been dispatched OR if the rendering will drop under 25fps as some screens like the loading screen do not dispatch the event
-		WaitForSingleObject(Global::RenderEvent, 40 - min(drawTime, 40));
+		uint32_t longestWait = 40 - min(drawTime, 40);
+		if (menu.IsMoving())
+			longestWait = (uint32_t)max(pictureStart + menuPicturePeriod - MenuBackground::Now() + 0.5, 0.);
+
+		const bool isRequested = WaitForSingleObject(Global::RenderEvent, longestWait) == WAIT_OBJECT_0;
 
 		WindowFocus::HoldCursor();
 
@@ -1089,6 +1122,10 @@ void OpenGLRenderer::Run()
 		std::unique_lock<std::mutex> interfaceLock(InterfaceScale::Mutex); // Always before the one of the surface
 		PrimarySurface->PrimaryDrawMutex.lock();
 
+		// Between two steps of the animations the menus stay as they are
+		isPictureNew = refreshGLTexture || !menu.IsShown() || pictureChanges != PrimarySurface->Changes;
+		pictureChanges = PrimarySurface->Changes;
+
 		if (PrimarySurface->BitsPerPixel == 8)
 		{
 			if (PrimarySurface->AttachedPalette)
@@ -1103,14 +1140,23 @@ void OpenGLRenderer::Run()
 			}
 		}
 
-		if (PrimarySurface->IsPrimaryValid)
-			memcpy(surfaceBuffer, PrimarySurface->SurfaceBuffer, PrimarySurface->Stride * PrimarySurface->Height);
-		else
-			memset(surfaceBuffer, 0, PrimarySurface->Stride * PrimarySurface->Height);
+		if (isPictureNew)
+		{
+			if (PrimarySurface->IsPrimaryValid)
+				memcpy(surfaceBuffer, PrimarySurface->SurfaceBuffer, PrimarySurface->Stride * PrimarySurface->Height);
+			else
+				memset(surfaceBuffer, 0, PrimarySurface->Stride * PrimarySurface->Height);
 
-		hdFrame.Copy(PrimarySurface);
+			hdFrame.Copy(PrimarySurface);
+		}
 
-		SetEvent(Global::VerticalBlankEvent);
+		// The game can wait for this, it must not get faster with the pictures in between
+		const uint32_t blank = timeGetTime();
+		if (isRequested || blank - lastBlank >= 40)
+		{
+			lastBlank = blank;
+			SetEvent(Global::VerticalBlankEvent);
+		}
 
 		PrimarySurface->PrimaryDrawMutex.unlock();
 
@@ -1134,6 +1180,13 @@ void OpenGLRenderer::Run()
 		}
 
 		interfaceLock.unlock();
+
+		if (isPictureNew)
+		{
+			const bool canBeMenu = MenuBackground::IsEnabled() && layout.Count == 0 && PrimarySurface->BitsPerPixel == 8 && PrimarySurface->Width == MenuBackground::Width && PrimarySurface->Height == MenuBackground::Height;
+			menuScreen = { RenderInformation.MonitorWidth, RenderInformation.MonitorHeight, RenderInformation.Padding };
+			menu.SetPicture(canBeMenu ? surfaceBuffer : nullptr, PrimarySurface->Stride, hdFrame.HasPixels ? hdFrame.States.data() : nullptr, hdFrame.Pixels.data());
+		}
 
 		if (currentBitsPerPixel != PrimarySurface->BitsPerPixel)
 		{
@@ -1171,6 +1224,7 @@ void OpenGLRenderer::Run()
 	if (surfaceBuffer)
 		delete[] surfaceBuffer;
 	
+	menu.Destroy();
 	glDeleteTextures(1, &hdPixelsTextureId);
 	glDeleteTextures(1, &hdStatesTextureId);
 	glDeleteTextures(1, &hdLandscapeTextureId);

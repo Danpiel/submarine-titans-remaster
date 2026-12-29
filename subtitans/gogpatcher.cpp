@@ -11,6 +11,7 @@
 #include "hdlandscape.h"
 #include "skipvideospatch.h"
 #include "smoothmotionpatch.h"
+#include "menubackground.h"
 #include "interfacescalepatch.h"
 #include "testmode.h"
 #include "gogpatcher.h"
@@ -152,6 +153,25 @@ void GOGPatcher::Configure()
 			}
 		}
 
+		// Only the OpenGL renderer shows the menus this way
+		if (renderingBackend != Global::RenderingBackend::Software)
+		{
+			const bool isWide = GetConfiguration()->GetBoolean(L"FEATURE", L"WideMenus", true);
+			const bool isSmooth = GetConfiguration()->GetBoolean(L"FEATURE", L"SmoothMotion", false);
+			MenuBackground::Enable(isWide, isSmooth);
+
+			// The interface in high resolution finds the background already
+			if ((isWide || isSmooth) && !(GetConfiguration()->GetBoolean(L"FEATURE", L"HdSprites", false) && GetConfiguration()->GetBoolean(L"FEATURE", L"HdInterface", true)))
+			{
+				auto menuBackgroundPatch = new MenuBackgroundPatch();
+				menuBackgroundPatch->CopyAddress = RELOC_ADDR(0x006CEA60);
+				menuBackgroundPatch->DrawAnimationAddress = RELOC_ADDR(0x006C4AC0);
+				menuBackgroundPatch->DrawSpriteAddress = RELOC_ADDR(0x006D2820);
+				menuBackgroundPatch->CopyWithShadeAddress = RELOC_ADDR(0x006D0F50);
+				_patches.push_back(menuBackgroundPatch);
+			}
+		}
+
 		// 100 leaves everything as it is
 		const int32_t interfaceScale = GetConfiguration()->GetInt32(L"FEATURE", L"InterfaceScale", 100);
 		if (interfaceScale > 100 && ddrawReplacementPatch->DInputReplacement)
@@ -160,11 +180,15 @@ void GOGPatcher::Configure()
 			interfaceScalePatch->ShowPictureCallAddress = RELOC_ADDR(0x006BE7A0);
 			interfaceScalePatch->DrawFrameCallAddress = RELOC_ADDR(0x006BE730);
 			interfaceScalePatch->DrawOwnCallAddress = RELOC_ADDR(0x006BE577);
+			interfaceScalePatch->BriefingDetourAddress = RELOC_ADDR(0x004FB8F3);
 			interfaceScalePatch->DrawSpriteAddress = RELOC_ADDR(0x006D2820);
 			interfaceScalePatch->SetClipAddress = RELOC_ADDR(0x006D3C30);
 			interfaceScalePatch->DrawTooltipAddress = RELOC_ADDR(0x004047FF);
 			interfaceScalePatch->DrawMessageAddress = RELOC_ADDR(0x00405C22);
+			interfaceScalePatch->DrawWindowAddress = RELOC_ADDR(0x004057EA);
+			interfaceScalePatch->PlacePictureAddress = RELOC_ADDR(0x006B3640);
 			interfaceScalePatch->SceneAddress = RELOC_ADDR(0x00807598);
+			interfaceScalePatch->ScreenAddress = RELOC_ADDR(0x008075A8);
 			interfaceScalePatch->ViewStateAddress = RELOC_ADDR(0x0080674C);
 			interfaceScalePatch->CurrentScreenAddress = RELOC_ADDR(0x00854FD4);
 			interfaceScalePatch->CurrentPictureAddress = RELOC_ADDR(0x00854F44);

@@ -7,6 +7,7 @@
 * [Russian version](#russian-version)
 * [Playing](#playing)
 * [Settings](#settings)
+* [Linux](#linux)
 * [Updating and removing](#updating-and-removing)
 * [Problems](#problems)
 * [Settings file](#settings-file)
@@ -16,7 +17,7 @@
 ## What you need
 
 * **Submarine Titans from GOG, version 1.1.0**: [page of the game](https://www.gog.com/game/submarine_titans). Other releases (disc, Steam, demo) are refused by the installer
-* **Windows 11**. Windows 10 should work too, but was not tried
+* **Windows 11**. Windows 10 should work too, but was not tried. For Linux see [below](#linux)
 * A screen of at least 1280×720 for the wide screen
 * About 2.4 GB of free space for a separate copy of the game with the new graphics, 3.1 GB with Russian. Without the new graphics about 700 MB
 * For the Russian version: the 1C disc «Морские Титаны» or its image
@@ -55,8 +56,11 @@ The installer compares every file with the known release of the disc. Another re
 
 ## Playing
 
-Start the game with the shortcut **Submarine Titans Remaster** on the desktop or in the folder of the game, or with the button **Play** in the settings.
-Don't start `ST.exe` directly: the game reads its folders from the registry, and only the shortcut points them to the right copy.
+Start the game with the shortcut **Submarine Titans Remaster** on the desktop, or open `Submarine Titans Remaster.exe` in the folder of the game and press **Play**.
+
+![Start page](images/start.jpg)
+
+Don't start `ST.exe` directly: the game reads its folders from the registry, and only `Submarine Titans Remaster.exe` points them to the right copy.
 
 * **Alt+Tab** works. The picture goes on while you use another window, and so does the mission: the original doesn't pause either
 * **The mouse** stays inside the game while it is in front
@@ -64,19 +68,21 @@ Don't start `ST.exe` directly: the game reads its folders from the registry, and
 
 ## Settings
 
-Open them with the shortcut **Submarine Titans settings**. They take effect the next time the game starts.
+Open `Submarine Titans Remaster.exe` in the folder of the game and press **Settings**, or use the shortcut **Submarine Titans settings** on the desktop.
+**Save** keeps the changes and goes back to the start page, **Play** keeps them and starts the game, **Cancel** drops them. They take effect the next time the game starts.
 
 ![Window of the settings](images/settings-en.png)
 
 | Setting | What it does |
 | --- | --- |
-| Русский / English | Language of this window, not of the game |
+| RU / EN | Language of this window, not of the game |
 | Graphics | Original or new graphics. `Setup-small.exe` doesn't contain the new ones |
 | Wide screen | On: missions fill the screen. Off: the game uses the resolution chosen in its own menu |
 | Resolution | How much of the map you see. "Same as the screen" shows the most, a lower one makes everything larger |
 | Interface scale | Size of the panel, the windows, the text and the pointer in missions. The map keeps its size |
 | Language of the game | English or Russian, if the [Russian version](#russian-version) is installed |
 | Smooth motion and animation | Draws movement, turns, scrolling and animations between the steps of the game. The game keeps its speed |
+| Menus across the whole screen | Menus and briefings fill a wide screen. Off: they are 4:3 with black bars, as in the original |
 | Smooth the picture | Soft edges instead of hard pixels |
 | Soft fog of war | A gradual edge of the unexplored map. Only with the new graphics |
 | Skip the videos | Leaves out all videos |
@@ -95,9 +101,44 @@ With "Same as the screen" one pixel of the original is one pixel of the screen, 
 
 **Screens wider than 16:9** show a 16:9 picture with black bars at the sides.
 
+## Linux
+
+`Setup-linux.run` installs the same remaster on Linux, over the same GOG version 1.1.0. The game stays a Windows program and runs with **Wine**.
+
+**What you need:** Python 3.8 or later, which most distributions have, Wine that runs 32-bit programs, and a driver with OpenGL. If Wine is missing, the installer names the command that installs it. It also finds the Wine or Proton that Steam, Heroic or Lutris have brought along.
+
+1. Install the game from GOG, with [Heroic Games Launcher](https://heroicgameslauncher.com) or by starting the installer of GOG with Wine. A folder copied from Windows works too.
+2. Download `Setup-linux.run` (about 900 MB) from the [latest release](https://github.com/Danpiel/submarine-titans-remaster/releases/latest) and start it in a terminal:
+
+   ```
+   python3 Setup-linux.run
+   ```
+3. Answer the questions. The installer looks for the game in the folders of Heroic, Wine, Lutris and Bottles, and offers to put the remaster into a copy.
+4. For **Russian** mount the 1C disc or its image first, or give the folder with its files. The files are checked as on Windows.
+
+**Playing:** the menu of the desktop has **Submarine Titans Remaster** and **Submarine Titans Remaster: settings**. In a terminal, `Submarine Titans Remaster.sh` in the folder of the game starts the game, with `--settings` it changes the settings and with `--remove` it takes the remaster back out. The settings are the same as in the table above, as a list in the terminal.
+
+The first start takes longer, because Wine prepares a folder for the game: `~/.local/share/submarine-titans-remaster`. Your other Wine programs are not touched. That folder stays when you remove the remaster and can be deleted then.
+
+**Updating and removing:** start `Setup-linux.run` again and choose the folder with the remaster. `Setup-linux-small.run` is enough to update if the new graphics are there already.
+
+Without questions:
+
+```
+python3 Setup-linux.run --install <game folder> [--copy <new folder>] [--no-hd] [--no-ru] [--disc <1C disc or folder>] [--no-shortcuts]
+python3 Setup-linux.run --remove <game folder>
+```
+
+**The game says "Internal error" at the start:** its videos need a sound device. Check that the system has one, or switch on **Skip the videos**.
+
+**Another Wine:** set `WINE` to its program, for example `WINE=/opt/wine/bin/wine`.
+
+**What was tried:** installing, updating and removing on Arch Linux, and the game with Wine 11.23: videos, menus, a briefing and the beginning of a mission, in Russian, and the menus in English. That was on a virtual screen without a video card and without real sound. **Not tried:** a real desktop with a video card, Alt+Tab there, Proton, the Wine of Heroic or Lutris, Steam Deck, other distributions.
+
 ## Updating and removing
 
 **Update:** start the new `Setup.exe` and check that the folder is the one with the remaster. `Setup-small.exe` is enough if the new graphics are there already. The button is then called **Update**. Settings and saved games stay.
+Up to version 1.1.0 the game was started by scripts (`Play.ps1`, `Settings.ps1`). The update removes them, and shortcuts on the desktop lead to the new program.
 
 **Remove:** start **Remove the remaster** in the folder of the game, or `Setup.exe` and choose **Remove**. The original files come back and the saved games stay.
 If you installed into a copy, you can also delete its folder. Save the folder `savegame` first if you want to keep your games.
@@ -151,12 +192,15 @@ Everything in the settings window, and some more, is in `subtitans.ini` in the f
 | `Renderer` | `0` automatic, `1` DirectDraw, `2` OpenGL, `3` without the video card |
 | `RetroShader` | Smoothing of the picture |
 | `SmoothMotion`, `SmoothMotionRate` | Smooth motion and its pictures per second, `0` follows the monitor |
+| `WideMenus` | Menus across the whole screen |
 | `HdSprites`, `SmoothFog` | New graphics and the soft fog of war |
 | `SkipVideos` | Leaves out the videos |
 | `CustomInput` | Own handling of mouse and keyboard |
 | `TextCodePage` | Code page of the texts, `1251` for the Russian release |
 
 ## Without a window
+
+`"Submarine Titans Remaster.exe" --play` starts the game at once, for example from another launcher. The installer works without a window too:
 
 ```
 Setup.exe --install <game folder> [--copy <new folder>] [--no-hd] [--no-ru] [--disc <1C disc or folder>] [--no-directplay] [--no-shortcuts]
@@ -167,6 +211,6 @@ Without `--disc` the installer looks for the disc in the drives and leaves the g
 
 ## Known limits
 
-* Not tried: multiplayer, Windows 10, Linux with Wine or Proton
+* Not tried: multiplayer, Windows 10. For Linux see [what was tried](#linux)
 * Ultra-wide and 4K screens were only simulated
 * While the menu of the game is open, the soft fog of war has its old edge

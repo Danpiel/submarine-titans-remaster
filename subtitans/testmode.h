@@ -8,6 +8,7 @@
 namespace TestMode {
 	constexpr UINT CaptureMessage = WM_APP + 0x53; // wParam: number of the picture, saved as shot<number>.bmp
 	constexpr LPARAM FocusMark = 0x5453; // lParam of a WM_ACTIVATEAPP of the script: the game behaves as if it had lost or got the focus
+	constexpr WPARAM WindowPositionMark = 0x8000; // wParam of a WM_MOUSEMOVE of the script: a place in the window as for a player, not one in the picture of the game
 	constexpr const char* WindowClassName = "SubTitansTest"; // The game looks for its own window class to prevent running twice
 
 	bool IsActive();

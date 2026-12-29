@@ -46,6 +46,9 @@ public:
 namespace SmoothMotion {
 	bool IsActive();
 
+	// In milliseconds. 0: as many pictures as the monitor shows
+	double GetPicturePeriod(int requestedPicturesPerSecond);
+
 	// Called by the main loop when there are no window messages left. Returns true when it's time for the next step of the game,
 	// otherwise the main loop has to look for window messages and call it again
 	bool Wait();

@@ -83,6 +83,10 @@ public:
 	std::mutex PrimaryDrawMutex;
 	std::atomic_bool IsPrimaryValid;
 
+	// Another number means that the primary surface has other pixels, no two surfaces have the same. Use it with PrimaryDrawMutex
+	uint32_t Changes;
+	void OnChange();
+
 	Palette* AttachedPalette;
 
 	// High resolution pixels, only exists for the surfaces that ever had them

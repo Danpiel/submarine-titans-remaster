@@ -31,7 +31,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Submarine Titans Remaster")]
 [assembly: AssemblyProduct("Submarine Titans Remaster")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 /// <summary>Texts in two languages: Russian for everyone who has it anywhere in Windows, also as a keyboard only.</summary>
 static class L
@@ -272,13 +272,13 @@ class Setup
 
 	static void CheckNotRunning(string game)
 	{
-		foreach (var name in new[] { "ST", "STEditor", "STConfig", "STAiMake" })
+		foreach (var name in new[] { "ST", "STEditor", "STConfig", "STAiMake", "Submarine Titans Remaster" })
 			foreach (var process in Process.GetProcessesByName(name))
 			{
 				string path = null;
 				try { path = process.MainModule.FileName; } catch (Win32Exception) { } catch (InvalidOperationException) { continue; }
 				if (path == null || path.StartsWith(game + "\\", StringComparison.OrdinalIgnoreCase))
-					throw new SetupException(L.T("Сначала закройте игру и её редактор (", "Close the game and its editor first (") + name + ".exe).");
+					throw new SetupException(L.T("Сначала закройте игру и её программы (", "Close the game and its programs first (") + name + ".exe).");
 			}
 	}
 
@@ -405,6 +405,7 @@ class Setup
 
 			CopyProgram(target, record);
 			MakeShortcuts(target, record, options.Shortcuts);
+			RemoveOld(target, record);
 			WriteSettings(payload, settings, hadHd || items.Any(i => i.Part == "hd"), !hadHd);
 		}
 		catch (Exception e)
@@ -489,29 +490,43 @@ class Setup
 
 	// --- Shortcuts
 
+	/// <summary>The program that starts the game and shows its settings, see Launcher.cs.</summary>
+	public const string Launcher = "Submarine Titans Remaster.exe";
+	public const string PlayArgument = "--play";
+
+	const string PlayName = "Submarine Titans Remaster.lnk";
+	static readonly string[] settingsNames = { "Настройки Submarine Titans.lnk", "Submarine Titans settings.lnk" };
+
 	static void MakeShortcuts(string target, Record record, bool onDesktop)
 	{
-		string powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), common = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden ";
-		string icon = Path.Combine(target, "goggame-1476453752.ico"), quoted = target.Replace("'", "''");
+		string launcher = Path.Combine(target, Launcher), icon = Path.Combine(target, "goggame-1476453752.ico");
 		if (!File.Exists(icon)) icon = Path.Combine(target, "ST.exe");
-		var shortcuts = new[] {
-			Tuple.Create(PlayName, powershell, common + "-File \"" + target + "\\Play.ps1\""),
-			Tuple.Create(SettingsName, powershell, common + "-Command \"& ([scriptblock]::Create([IO.File]::ReadAllText('" + quoted + "\\Settings.ps1'))) -Dir '" + quoted + "'\""),
-			Tuple.Create(L.T("Откатить ремастер.lnk", "Remove the remaster.lnk"), Path.Combine(target, @"remaster\Uninstall.exe"), "") };
+		Action<string, string, string> make = (file, program, arguments) =>
+		{
+			// A shortcut of the same name that isn't ours stays as it is
+			if (Path.IsPathRooted(file) && File.Exists(file) && !record.Added.Contains(file)) return;
+			record.Added.Add(file); record.Save();
+			MakeShortcut(Path.Combine(target, file), program, arguments, target, icon);
+		};
+		make(L.T("Откатить ремастер.lnk", "Remove the remaster.lnk"), Path.Combine(target, @"remaster\Uninstall.exe"), "");
+
+		// On the desktop: those that were chosen, and those from an earlier installation, which may still lead to its scripts
 		string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-		var made = new List<string>();
-		foreach (var s in shortcuts)
-			foreach (var file in onDesktop && s.Item3 != "" ? new[] { s.Item1, Path.Combine(desktop, s.Item1) } : new[] { s.Item1 })
-			{
-				// A shortcut of the same name that isn't ours stays as it is
-				if (Path.IsPathRooted(file) && File.Exists(file) && !record.Added.Contains(file)) continue;
-				record.Added.Add(file); record.Save();
-				MakeShortcut(Path.Combine(target, file), s.Item2, s.Item3, target, icon);
-			}
+		var there = record.Added.Where(a => Path.IsPathRooted(a) && File.Exists(a)).ToList();
+		foreach (var file in there.Concat(onDesktop ? new[] { Path.Combine(desktop, PlayName), Path.Combine(desktop, L.T(settingsNames[0], settingsNames[1])) } : new string[0]).Distinct(StringComparer.OrdinalIgnoreCase))
+			make(file, launcher, Path.GetFileName(file).Equals(PlayName, StringComparison.OrdinalIgnoreCase) ? PlayArgument : "");
 	}
 
-	public const string PlayName = "Submarine Titans Remaster.lnk";
-	public static readonly string SettingsName = L.T("Настройки Submarine Titans.lnk", "Submarine Titans settings.lnk");
+	/// <summary>Until version 1.1.0 scripts started the game and showed the settings, with shortcuts in the folder of the game.</summary>
+	static void RemoveOld(string target, Record record)
+	{
+		foreach (var file in new[] { "Play.ps1", "Settings.ps1", PlayName }.Concat(settingsNames).Where(record.Added.Contains))
+		{
+			Delete(Path.Combine(target, file));
+			record.Added.Remove(file);
+		}
+		record.Save();
+	}
 
 	// The script object of Windows (WScript.Shell) loses Russian letters on some systems, this one doesn't
 	[ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -535,7 +550,6 @@ class Setup
 	{
 		var link = (IShellLink)new ShellLink();
 		link.SetPath(program); link.SetArguments(arguments); link.SetWorkingDirectory(folder); link.SetIconLocation(icon, 0);
-		link.SetShowCmd(arguments == "" ? 1 : 7);	// 7: PowerShell starts minimized, only the game or the settings show
 		((IPersistFile)link).Save(file, true);
 		Marshal.FinalReleaseComObject(link);
 	}
@@ -743,8 +757,8 @@ class SetupWindow : Form
 		install.Click += delegate { StartInstall(); };
 		remove.Click += delegate { StartRemove(true); };
 		close.Click += delegate { if (!isBusy) Close(); else Cancel(); };
-		play.Click += delegate { Open(Setup.PlayName); Close(); };
-		settings.Click += delegate { Open(Setup.SettingsName); };
+		play.Click += delegate { Launch(Setup.PlayArgument); Close(); };
+		settings.Click += delegate { Launch(""); };
 		game.Text = folder;
 		if (folder == "") FolderChanged();
 
@@ -854,9 +868,9 @@ class SetupWindow : Form
 		catch (Exception e) { if (!(e is ArgumentException || e is IOException || e is UnauthorizedAccessException || e is NotSupportedException)) throw; }
 	}
 
-	void Open(string shortcut)
+	void Launch(string arguments)
 	{
-		try { Process.Start(Path.Combine(finished, shortcut)); }
+		try { Process.Start(new ProcessStartInfo(Path.Combine(finished, Setup.Launcher), arguments) { WorkingDirectory = finished }); }
 		catch (Win32Exception e) { MessageBox.Show(this, e.Message, Text); }
 	}
 

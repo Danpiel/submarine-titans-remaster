@@ -1,6 +1,7 @@
 # test.py <case> <Setup.exe> <original game> <folder with a copy of it> [<1C disc>]: one case of installing and removing. Prints what differs from the original at the end.
 import sys,os,re,time,hashlib,subprocess,shutil
 case,exe,orig,d=sys.argv[1:5]; disc=sys.argv[5] if len(sys.argv)>5 else ''; d=os.path.abspath(d); orig=os.path.abspath(orig)
+if os.path.exists(orig+'/subtitans.ini') or (case in ('update','old','add') and not os.path.exists(d+'/subtitans.ini')): sys.exit('The original comes first, then the folder with the copy: everything in the second one is changed')
 def run(*a,kill=None):
     p=subprocess.Popen([exe,*a],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     if kill is not None:
@@ -23,6 +24,9 @@ def same(what):
 N=('--no-shortcuts','--no-directplay'); print(case)
 if case=='update':      # the user has changed settings and language: installing again keeps them
     ini(Width=1280,Height=720,SkipVideos='true',NativeResolution='false'); shutil.copytree(d+'/lang/en',d,dirs_exist_ok=True); open(d+'/subtitans.log','w').write('x'); show(); run('--install',d,*N); show(); run('--remove',d); same('removed')
+if case=='old':         # version 1.1.0 is there, which had scripts and shortcuts to them: they go, the settings stay
+    look=lambda: sorted(f for f in os.listdir(d) if f.endswith(('.ps1','.lnk')) or f.startswith('Submarine Titans')); print('  before',look()); ini(Width=1280,Height=720,SkipVideos='true',HdSprites='false'); show()
+    run('--install',d,*N); show(); print('  after',look()); run('--install',d,*N); print('  once more',look()); run('--remove',d); same('removed')
 if case=='add':         # first without graphics and Russian, then with them
     show(); run('--install',d,*N); show(); run('--remove',d); same('removed'); print('  again:',end=''); run('--remove',d)
 if case=='locked':      # another program holds a file of the game

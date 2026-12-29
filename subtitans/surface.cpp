@@ -2,6 +2,7 @@
 #include "irenderer.h"
 #include "surface.h"
 #include "hdlandscape.h"
+#include "menubackground.h"
 #include <algorithm>
 
 using namespace DDraw;
@@ -66,6 +67,7 @@ Surface::Surface(SurfaceDescription* description)
 	TRACELOG("%s (%i)\n", __FUNCTION__, Identifier);
 
 	IsPrimaryValid = false;
+	OnChange();
 	MemoryDeviceContext = std::make_pair(nullptr, nullptr);
 
 	if (IsPrimary())
@@ -105,6 +107,7 @@ Surface::~Surface()
 	}
 
 	HdLandscape::ForgetScene(this);
+	MenuBackground::OnDestroy(this);
 
 	s_surfacesMutex.lock();
 	s_surfaces.erase(std::remove(s_surfaces.begin(), s_surfaces.end(), this), s_surfaces.end());
@@ -126,6 +129,12 @@ Surface::~Surface()
 	delete[] SurfaceBuffer;
 }
 
+void Surface::OnChange()
+{
+	static std::atomic<uint32_t> s_changes(0);
+	Changes = ++s_changes;
+}
+
 HdLayer& Surface::GetHdLayer()
 {
 	if (!Hd)
@@ -136,6 +145,8 @@ HdLayer& Surface::GetHdLayer()
 
 void Surface::CopyHdLayer(const Surface* source, const RECT& sourceRectangle, int32_t left, int32_t top)
 {
+	MenuBackground::OnRestore(this, source, left, top, sourceRectangle.right - sourceRectangle.left, sourceRectangle.bottom - sourceRectangle.top);
+
 	if (source->Hd)
 		source->Hd->RemoveOverwritten(source->SurfaceBuffer, source->Stride, sourceRectangle);
 
@@ -264,6 +275,7 @@ uint32_t FillColorBlt(Surface* surface, const RECT* destinationRect, const uint3
 
 	if (surface->IsPrimary())
 	{
+		surface->OnChange();
 		surface->PrimaryDrawMutex.unlock();
 		surface->IsPrimaryValid = true;
 	}
@@ -378,6 +390,7 @@ uint32_t __stdcall Surface::Blt(RECT* destinationRect, IDDrawSurface4* sourceDDS
 
 	if (IsPrimary())
 	{
+		OnChange();
 		PrimaryDrawMutex.unlock();
 		IsPrimaryValid = true;
 	}
@@ -595,6 +608,7 @@ uint32_t __stdcall Surface::SetPalette(IDDrawPalette* palette)
 
 	if (IsPrimary())
 	{
+		OnChange();
 		PrimaryDrawMutex.unlock();
 		IsPrimaryValid = false;
 	}
@@ -611,6 +625,7 @@ uint32_t __stdcall Surface::Unlock(RECT* rect)
 		// Videos that fill the whole screen (sfi.avi, 640x480) are written through Lock/Unlock only,
 		// there are no bars to clear, so neither Blt nor a color fill ever marks the surface as valid.
 		IsPrimaryValid = true;
+		OnChange();
 		PrimaryDrawMutex.unlock();
 	}
 

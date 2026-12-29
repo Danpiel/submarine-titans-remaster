@@ -23,15 +23,19 @@ public:
 	unsigned long ShowPictureCallAddress; // The finished picture is copied to the screen
 	unsigned long DrawFrameCallAddress; // Draws a picture of the interface that is a sprite
 	unsigned long DrawOwnCallAddress; // Same for those that have a function to draw them
+	unsigned long BriefingDetourAddress; // The windows of the briefing have got their places
 
 	// Functions of the game
 	unsigned long DrawSpriteAddress;
 	unsigned long SetClipAddress;
 	unsigned long DrawTooltipAddress;
 	unsigned long DrawMessageAddress;
+	unsigned long DrawWindowAddress;
+	unsigned long PlacePictureAddress;
 
 	// Memory of the game
 	unsigned long SceneAddress;
+	unsigned long ScreenAddress;
 	unsigned long ViewStateAddress;
 	unsigned long CurrentScreenAddress;
 	unsigned long CurrentPictureAddress;
@@ -49,6 +53,8 @@ namespace InterfaceScale {
 		float Y;
 		float Scale;
 		int32_t Transparent; // Color that isn't shown, or None
+		bool TakesMouse;
+		POINT Original; // Where the upper left corner of the source is for the game
 	};
 
 	constexpr int32_t None = -1;
@@ -64,7 +70,7 @@ namespace InterfaceScale {
 
 	// Pictures that would leave something behind on the map aren't drawn on the surface but here. The renderer puts it below the surface
 	constexpr int32_t LooseWidth = 1280;
-	constexpr int32_t LooseHeight = 480;
+	constexpr int32_t LooseHeight = 998;
 
 	void Allow(); // Called by the renderer that can show it, before the game draws anything
 	bool IsActive();

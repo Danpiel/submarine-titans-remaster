@@ -711,7 +711,7 @@ namespace SmoothMotion {
 		return true;
 	}
 
-	static double GetPicturePeriod(int requestedPicturesPerSecond)
+	double GetPicturePeriod(int requestedPicturesPerSecond)
 	{
 		int pictures = requestedPicturesPerSecond;
 		if (pictures <= 0)

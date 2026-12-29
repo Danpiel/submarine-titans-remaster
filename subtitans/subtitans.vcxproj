@@ -123,6 +123,10 @@
     <ClCompile Include="skipvideospatch.cpp" />
     <ClCompile Include="inbetweenframes.cpp" />
     <ClCompile Include="smoothmotionpatch.cpp" />
+    <ClCompile Include="menubackground.cpp" />
+    <ClCompile Include="menudots.cpp" />
+    <ClCompile Include="menumotion.cpp" />
+    <ClCompile Include="menurenderer.cpp" />
     <ClCompile Include="interfacescalepatch.cpp" />
     <ClCompile Include="testmode.cpp" />
     <ClCompile Include="windowfocus.cpp" />
@@ -185,6 +189,10 @@
     <ClInclude Include="skipvideospatch.h" />
     <ClInclude Include="inbetweenframes.h" />
     <ClInclude Include="smoothmotionpatch.h" />
+    <ClInclude Include="menubackground.h" />
+    <ClInclude Include="menudots.h" />
+    <ClInclude Include="menumotion.h" />
+    <ClInclude Include="menurenderer.h" />
     <ClInclude Include="interfacescalepatch.h" />
     <ClInclude Include="spriteframe.h" />
     <ClInclude Include="testmode.h" />

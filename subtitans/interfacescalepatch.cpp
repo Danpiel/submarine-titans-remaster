@@ -13,15 +13,20 @@ namespace InterfaceScale {
 	typedef int(__stdcall* DrawSpriteFunction)(uint8_t* destination, int32_t pitch, const Sprites::Frame* frame, int32_t x, int32_t y, int32_t width, int32_t height,
 		const uint8_t* table, const uint8_t* mask, int32_t maskPitch, int32_t maskX, int32_t maskY);
 
+	typedef int(__stdcall* PlacePictureFunction)(uint8_t* screen, uint32_t index, int32_t frame, int32_t x, int32_t y);
+
 	static ShowPictureFunction ShowPicture = nullptr;
 	static DrawFrameFunction DrawFrame = nullptr;
 	static SetClipFunction SetClip = nullptr;
 	static DrawSpriteFunction DrawSprite = nullptr;
+	static PlacePictureFunction PlacePicture = nullptr;
 	static uint32_t DrawTooltip = 0;
 	static uint32_t DrawMessage = 0;
+	static uint32_t DrawWindow = 0;
 
 	// Memory of the game
 	static uint8_t* const* ScenePointer = nullptr;
+	static uint8_t* const* ScreenPointer = nullptr;
 	static uint8_t* const* CurrentScreen = nullptr; // While its picture is put together
 	static const int32_t* ViewState = nullptr; // 0: there's no map
 	static uint8_t* const* CurrentPicture = nullptr;
@@ -52,6 +57,14 @@ namespace InterfaceScale {
 	constexpr uint32_t HasFunction = 0x4000;
 	constexpr uint32_t HasSprite = 0x8000000;
 
+	// The panel. Two windows of the briefing belong to it: one with the speaker slides out from behind the panel, one with a text is above it
+	constexpr uint32_t PanelTop = 0x94;
+	constexpr uint32_t PanelTextPosition = 0xFC;
+	constexpr uint32_t PanelTextHeight = 0x108;
+	constexpr uint32_t PanelSpeakerPosition = 0x10C;
+	constexpr uint32_t PanelTextPicture = 0x178; // Its number on the screen
+	constexpr uint32_t PanelSpeakerPicture = 0x17C;
+
 	// The frame around the map, see RedesignFrame. Everything else of it is a pattern that can be cut anywhere
 	constexpr int32_t TopHeight = 30;
 	constexpr int32_t TopRightWidth = 406;
@@ -71,9 +84,23 @@ namespace InterfaceScale {
 	constexpr RECT TooltipPlace = { 160, 0, LooseWidth, 160 };
 	constexpr int32_t MessagesTop = 160;
 	constexpr int32_t MessageHeight = 20;
-	constexpr int32_t MessageCount = (LooseHeight - MessagesTop) / MessageHeight;
+	constexpr int32_t MessageCount = 16;
+	constexpr int32_t TextTop = MessagesTop + MessageCount * MessageHeight;
+	constexpr int32_t WindowsTop = TextTop + 88;
+	constexpr RECT TextPlace = { 0, TextTop, LooseWidth, WindowsTop };
+	constexpr RECT WindowPlaces[] = { // From the smallest to the largest one
+		{ 0, WindowsTop + 400, 760, LooseHeight },
+		{ 872, WindowsTop + 220, 1189, WindowsTop + 400 },
+		{ 500, WindowsTop + 220, 872, WindowsTop + 400 },
+		{ 964, WindowsTop, LooseWidth, WindowsTop + 220 },
+		{ 500, WindowsTop, 964, WindowsTop + 220 },
+		{ 0, WindowsTop, 500, WindowsTop + 400 },
+	};
+	constexpr int32_t WindowCount = sizeof(WindowPlaces) / sizeof(WindowPlaces[0]);
 	constexpr uint8_t PointerTransparent = 0xFF;
 	constexpr uint8_t MessageTransparent = 0x89;
+	constexpr uint8_t TextTransparent = 0xFF;
+	constexpr uint8_t WindowTransparent = 0xFF;
 	constexpr int32_t LargestPointerOffset = 80;
 
 	static float RequestedScale = 1.f;
@@ -92,6 +119,12 @@ namespace InterfaceScale {
 	static LoosePicture Pointer = {};
 	static LoosePicture Tooltip = {};
 	static LoosePicture Messages[MessageCount] = {};
+	static LoosePicture Text = {}; // Of the briefing
+	static LoosePicture Windows[WindowCount] = {}; // They aren't rectangular, the map is seen beside their buttons
+
+	// What PlaceBriefing has moved
+	static const uint8_t* BriefingSpeaker = nullptr;
+	static const uint8_t* BriefingText = nullptr;
 
 	// The mouse
 	struct Place {
@@ -147,12 +180,12 @@ namespace InterfaceScale {
 		return max(1.f, min(RequestedScale, min((float)width / SmallestWidth, (float)height / SmallestHeight)));
 	}
 
-	static uint8_t* GetPointer(uint8_t* screen)
+	static uint8_t* GetPicture(uint8_t* screen, uint32_t index)
 	{
-		if (Field<uint32_t>(screen, ScreenPictureCount) <= MousePointer || Field<uint8_t**>(screen, ScreenPictures) == nullptr)
+		if (Field<uint32_t>(screen, ScreenPictureCount) <= index || Field<uint8_t**>(screen, ScreenPictures) == nullptr)
 			return nullptr;
 
-		return Field<uint8_t**>(screen, ScreenPictures)[MousePointer];
+		return Field<uint8_t**>(screen, ScreenPictures)[index];
 	}
 
 	static Surface* GetLooseSurface()
@@ -209,7 +242,7 @@ namespace InterfaceScale {
 				}
 			}
 
-			Target.Parts[Target.Count++] = { source, x, y, Scale, transparent };
+			Target.Parts[Target.Count++] = { source, x, y, Scale, transparent, source.top < Height, { source.left, source.top } };
 		}
 
 		// Its upper left corner is shown at the position
@@ -238,9 +271,9 @@ namespace InterfaceScale {
 		}
 
 		// The enlarged window has to hide the original one. The pieces of the panel stay together
-		void AddWindow(const RECT& source, const RECT& panel)
+		void AddWindow(const RECT& source, const RECT& panel, bool isBriefing, const RECT* loose)
 		{
-			RECT area = source.top >= panel.top ? panel : source;
+			RECT area = source.top >= panel.top && !isBriefing ? panel : source;
 			if (area.left <= LeftWidth)
 				area.left = 0;
 			if (area.top <= TopHeight)
@@ -252,7 +285,9 @@ namespace InterfaceScale {
 
 			float x = FromCenter();
 			float y = FromBottom();
-			if (area.bottom < panel.top)
+			if (isBriefing)
+				y = (1.f - Scale) * area.bottom; // It's where it has to be, see PlaceBriefing
+			else if (area.bottom < panel.top)
 			{
 				x = Spread(area.left, area.right, Width);
 				y = Spread(area.top, area.bottom, Height);
@@ -266,7 +301,22 @@ namespace InterfaceScale {
 			if (area.top == 0)
 				y = 0.f;
 
-			Add(source, Cover(x, area.left, area.right), Cover(y, area.top, area.bottom));
+			x = Cover(x, area.left, area.right);
+			y = Cover(y, area.top, area.bottom);
+			if (loose == nullptr)
+			{
+				Add(source, x, y);
+				return;
+			}
+
+			const int32_t count = Target.Count;
+			AddLoose(*loose, source.left * Scale + x, source.top * Scale + y, WindowTransparent);
+			if (Target.Count == count)
+				return;
+
+			Part& part = Target.Parts[count];
+			part.TakesMouse = true;
+			part.Original = { source.left, source.top };
 		}
 
 	private:
@@ -345,6 +395,15 @@ namespace InterfaceScale {
 		}
 	}
 
+	static void AddText(Builder& builder, float scale)
+	{
+		if (!IsStillShown(Text))
+			return;
+
+		const int32_t* rectangle = &Field<int32_t>((uint8_t*)Text.Picture, PictureRectangle);
+		builder.AddLoose(Text.Source, scale * rectangle[0] + builder.FromRight(), rectangle[1] + rectangle[3] - scale * rectangle[3], TextTransparent);
+	}
+
 	static void AddWindows(Builder& builder, uint8_t* screen)
 	{
 		const uint32_t count = Field<uint32_t>(screen, ScreenPictureCount);
@@ -353,13 +412,19 @@ namespace InterfaceScale {
 		if (order == nullptr)
 			return;
 
+		for (LoosePicture& window : Windows)
+			IsStillShown(window);
+
 		RECT windows[MaxParts];
+		RECT looseSources[MaxParts];
+		bool isLoose[MaxParts];
+		bool isBriefing[MaxParts];
 		int32_t windowCount = 0;
 		RECT panel = { map.right, map.bottom, map.left, map.bottom };
 		for (uint32_t i = 0; i < count && windowCount < MaxParts; ++i)
 		{
 			uint8_t* picture = order[i];
-			if (picture == nullptr || !IsPictureShown(picture) || Field<uint32_t>(picture, PictureArea) != MapArea)
+			if (picture == nullptr || !IsPictureShown(picture) || Field<uint32_t>(picture, PictureArea) != MapArea || picture == Text.Picture)
 				continue;
 
 			const int32_t* rectangle = &Field<int32_t>(picture, PictureRectangle);
@@ -368,14 +433,28 @@ namespace InterfaceScale {
 			if (!IntersectRect(&window, &area, &map))
 				continue;
 
-			++windowCount;
-			if (window.bottom == map.bottom)
+			isBriefing[windowCount] = picture == BriefingSpeaker || picture == BriefingText;
+			isLoose[windowCount] = false;
+			for (const LoosePicture& loose : Windows)
+			{
+				if (loose.Picture != picture)
+					continue;
+
+				// Only what isn't behind the frame
+				isLoose[windowCount] = true;
+				looseSources[windowCount] = window;
+				OffsetRect(&looseSources[windowCount], loose.Source.left - area.left, loose.Source.top - area.top);
+			}
+
+			if (window.bottom == map.bottom && !isBriefing[windowCount])
 				panel.top = min(panel.top, window.top);
+
+			++windowCount;
 		}
 
 		for (int32_t i = 0; i < windowCount; ++i)
 		{
-			if (windows[i].top < panel.top)
+			if (windows[i].top < panel.top || isBriefing[i])
 				continue;
 
 			panel.left = min(panel.left, windows[i].left);
@@ -383,7 +462,7 @@ namespace InterfaceScale {
 		}
 
 		for (int32_t i = 0; i < windowCount; ++i)
-			builder.AddWindow(windows[i], panel);
+			builder.AddWindow(windows[i], panel, isBriefing[i], isLoose[i] ? &looseSources[i] : nullptr);
 	}
 
 	static void Log(const Layout& layout)
@@ -423,6 +502,7 @@ namespace InterfaceScale {
 			builder.AddFrame();
 			AddMessages(builder, scale);
 			AddWindows(builder, screen);
+			AddText(builder, scale);
 			Log(layout);
 		}
 
@@ -445,7 +525,7 @@ namespace InterfaceScale {
 		const uint32_t flags = Field<uint32_t>(picture, PictureFlags);
 		const Sprites::Frame* frame = *CurrentFrame;
 		const int32_t* rectangle = &Field<int32_t>(picture, PictureRectangle);
-		if (GetScale(screen) <= 1.f || picture != GetPointer(screen) || !(flags & HasSprite) || (flags & (HasTable | HasFunction)) || frame == nullptr
+		if (GetScale(screen) <= 1.f || picture != GetPicture(screen, MousePointer) || !(flags & HasSprite) || (flags & (HasTable | HasFunction)) || frame == nullptr
 			|| Field<uint8_t*>(picture, PictureMask) != nullptr || !Fits(PointerPlace, rectangle[2], rectangle[3]))
 			return false;
 
@@ -474,6 +554,16 @@ namespace InterfaceScale {
 	// Finds a place for a picture that isn't drawn on the surface
 	static LoosePicture* FindLoose(uint8_t* picture, int32_t width, int32_t height, uint8_t* background)
 	{
+		if (picture == BriefingText)
+		{
+			if (!Fits(TextPlace, width, height))
+				return nullptr;
+
+			*background = TextTransparent;
+			Text.Source = { TextPlace.left, TextPlace.top, TextPlace.left + width, TextPlace.top + height };
+			return &Text;
+		}
+
 		const uint32_t function = Field<uint32_t>(picture, PictureFunction);
 		if (function == DrawTooltip)
 		{
@@ -483,6 +573,26 @@ namespace InterfaceScale {
 			*background = 0;
 			Tooltip.Source = { TooltipPlace.left, TooltipPlace.top, TooltipPlace.left + width, TooltipPlace.top + height };
 			return &Tooltip;
+		}
+
+		if (function == DrawWindow)
+		{
+			// One that has no place any more is drawn on the surface
+			LoosePicture* free = nullptr;
+			for (int32_t i = 0; i < WindowCount; ++i)
+			{
+				const RECT& place = WindowPlaces[i];
+				if ((Windows[i].Picture != picture && (free != nullptr || IsStillShown(Windows[i]))) || !Fits(place, width, height))
+					continue;
+
+				free = &Windows[i];
+				free->Source = { place.left, place.top, place.left + width, place.top + height };
+				if (free->Picture == picture)
+					break;
+			}
+
+			*background = WindowTransparent;
+			return free;
 		}
 
 		if (function != DrawMessage)
@@ -519,10 +629,19 @@ namespace InterfaceScale {
 		if (Tooltip.Picture == picture)
 			Tooltip.Picture = nullptr;
 
+		if (Text.Picture == picture)
+			Text.Picture = nullptr;
+
 		for (LoosePicture& message : Messages)
 		{
 			if (message.Picture == picture)
 				message.Picture = nullptr;
+		}
+
+		for (LoosePicture& window : Windows)
+		{
+			if (window.Picture == picture)
+				window.Picture = nullptr;
 		}
 	}
 
@@ -566,6 +685,58 @@ namespace InterfaceScale {
 		__asm jmp DrawOwnHook;
 	}
 
+	static uint8_t* PlaceWindow(uint8_t* screen, uint32_t index, int32_t x, int32_t y)
+	{
+		uint8_t* picture = GetPicture(screen, index);
+		if (picture == nullptr)
+			return nullptr;
+
+		const int32_t* position = &Field<int32_t>(picture, PicturePosition);
+		if (position[0] != x || position[1] != y)
+			PlacePicture(screen, index, -1, x, y);
+
+		return picture;
+	}
+
+	// The enlarged panel reaches higher than the original one and would hide the windows that stand on it. The game gets them drawn further up,
+	// so that they hide their own original when they are enlarged from their lower edge
+	static void __stdcall PlaceBriefing(uint8_t* panel)
+	{
+		uint8_t* screen = *ScreenPointer;
+		if (screen == nullptr)
+			return;
+
+		const float scale = GetScale(screen);
+		const int32_t top = Field<int32_t>(panel, PanelTop);
+		const float shownTop = scale * top + (1.f - scale) * Field<int32_t>(screen, ScreenHeight);
+		const int32_t* speaker = &Field<int32_t>(panel, PanelSpeakerPosition);
+		const int32_t* text = &Field<int32_t>(panel, PanelTextPosition);
+		const int32_t height = Field<int32_t>(panel, PanelTextHeight);
+
+		// The text stands on the other window when that is out
+		const int32_t textBottom = (int32_t)ceilf(shownTop - scale * (top - text[1] - height));
+		BriefingSpeaker = PlaceWindow(screen, Field<uint32_t>(panel, PanelSpeakerPicture), speaker[0], speaker[1] - top + (int32_t)ceilf(shownTop));
+		BriefingText = PlaceWindow(screen, Field<uint32_t>(panel, PanelTextPicture), text[0], textBottom - height);
+	}
+
+	namespace BriefingDetour {
+		constexpr unsigned long DetourSize = 6;
+		static unsigned long JmpFromAddress = 0;
+		static unsigned long JmpBackAddress = 0;
+
+		static __declspec(naked) void Implementation()
+		{
+			__asm pushad;
+			__asm pushfd;
+			__asm push esi;
+			__asm call PlaceBriefing;
+			__asm popfd;
+			__asm popad;
+			__asm mov edx, dword ptr ds:[esi + 0x178];
+			__asm jmp [JmpBackAddress];
+		}
+	}
+
 	bool TranslateMouse(int32_t* x, int32_t* y)
 	{
 		MouseOnScreen = { *x, *y };
@@ -581,14 +752,13 @@ namespace InterfaceScale {
 		}
 
 		// Whoever moves the slider of a window or draws a frame on the map stays there until the button is released
-		const RECT* source = nullptr;
 		if (!wasButtonPressed || !IsButtonPressed)
 		{
 			MousePlace = MapPlace;
 			for (int32_t i = 0; i < Shown.Count; ++i)
 			{
 				const Part& part = Shown.Parts[i];
-				if (part.Source.top >= Shown.Height)
+				if (!part.TakesMouse)
 					continue;
 
 				const float insideX = (*x + .5f - part.X) / part.Scale;
@@ -596,8 +766,11 @@ namespace InterfaceScale {
 				if (insideX < part.Source.left || insideX >= part.Source.right || insideY < part.Source.top || insideY >= part.Source.bottom)
 					continue;
 
-				MousePlace = { part.X, part.Y, part.Scale };
-				source = &part.Source;
+				// The map is seen through the holes
+				if (part.Transparent != None && Loose->SurfaceBuffer[((int32_t)insideY - Shown.Height) * Loose->Stride + (int32_t)insideX] == part.Transparent)
+					continue;
+
+				MousePlace = { part.X + (part.Source.left - part.Original.x) * part.Scale, part.Y + (part.Source.top - part.Original.y) * part.Scale, part.Scale };
 				break;
 			}
 		}
@@ -619,11 +792,15 @@ InterfaceScalePatch::InterfaceScalePatch()
 	ShowPictureCallAddress = 0;
 	DrawFrameCallAddress = 0;
 	DrawOwnCallAddress = 0;
+	BriefingDetourAddress = 0;
 	DrawSpriteAddress = 0;
 	SetClipAddress = 0;
 	DrawTooltipAddress = 0;
 	DrawMessageAddress = 0;
+	DrawWindowAddress = 0;
+	PlacePictureAddress = 0;
 	SceneAddress = 0;
+	ScreenAddress = 0;
 	ViewStateAddress = 0;
 	CurrentScreenAddress = 0;
 	CurrentPictureAddress = 0;
@@ -639,9 +816,9 @@ InterfaceScalePatch::~InterfaceScalePatch()
 
 bool InterfaceScalePatch::Validate()
 {
-	return ShowPictureCallAddress != 0 && DrawFrameCallAddress != 0 && DrawOwnCallAddress != 0
-		&& DrawSpriteAddress != 0 && SetClipAddress != 0 && DrawTooltipAddress != 0 && DrawMessageAddress != 0
-		&& SceneAddress != 0 && ViewStateAddress != 0 && CurrentScreenAddress != 0 && CurrentPictureAddress != 0 && CurrentFrameAddress != 0;
+	return ShowPictureCallAddress != 0 && DrawFrameCallAddress != 0 && DrawOwnCallAddress != 0 && BriefingDetourAddress != 0
+		&& DrawSpriteAddress != 0 && SetClipAddress != 0 && DrawTooltipAddress != 0 && DrawMessageAddress != 0 && DrawWindowAddress != 0 && PlacePictureAddress != 0
+		&& SceneAddress != 0 && ScreenAddress != 0 && ViewStateAddress != 0 && CurrentScreenAddress != 0 && CurrentPictureAddress != 0 && CurrentFrameAddress != 0;
 }
 
 static bool ReplaceCall(unsigned long address, const void* replacement, void* original)
@@ -667,7 +844,10 @@ bool InterfaceScalePatch::Apply()
 	InterfaceScale::DrawSprite = (InterfaceScale::DrawSpriteFunction)DrawSpriteAddress;
 	InterfaceScale::DrawTooltip = DrawTooltipAddress;
 	InterfaceScale::DrawMessage = DrawMessageAddress;
+	InterfaceScale::DrawWindow = DrawWindowAddress;
+	InterfaceScale::PlacePicture = (InterfaceScale::PlacePictureFunction)PlacePictureAddress;
 	InterfaceScale::ScenePointer = (uint8_t* const*)SceneAddress;
+	InterfaceScale::ScreenPointer = (uint8_t* const*)ScreenAddress;
 	InterfaceScale::ViewState = (const int32_t*)ViewStateAddress;
 	InterfaceScale::CurrentScreen = (uint8_t* const*)CurrentScreenAddress;
 	InterfaceScale::CurrentPicture = (uint8_t* const*)CurrentPictureAddress;
@@ -689,6 +869,16 @@ bool InterfaceScalePatch::Apply()
 	uint8_t call[sizeof(expected)] = { 0xE8, 0, 0, 0, 0, 0x90 };
 	memcpy(call + 1, &distance, sizeof(distance));
 	if (!MemoryWriter::Write(DrawOwnCallAddress, call, sizeof(call)))
+		return false;
+
+	// mov edx, dword ptr [esi + 0x178]
+	const uint8_t expectedBriefing[InterfaceScale::BriefingDetour::DetourSize] = { 0x8B, 0x96, 0x78, 0x01, 0x00, 0x00 };
+	if (memcmp((const void*)BriefingDetourAddress, expectedBriefing, sizeof(expectedBriefing)) != 0)
+		return false;
+
+	InterfaceScale::BriefingDetour::JmpFromAddress = BriefingDetourAddress;
+	InterfaceScale::BriefingDetour::JmpBackAddress = BriefingDetourAddress + InterfaceScale::BriefingDetour::DetourSize;
+	if (!Detour::Create(InterfaceScale::BriefingDetour::JmpFromAddress, InterfaceScale::BriefingDetour::DetourSize, (unsigned long)InterfaceScale::BriefingDetour::Implementation))
 		return false;
 
 	InterfaceScale::IsEnabled = true;

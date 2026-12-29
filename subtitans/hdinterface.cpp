@@ -6,6 +6,7 @@
 #include "hdspritespatch.h"
 #include "hdfonts.h"
 #include "hdinterface.h"
+#include "menubackground.h"
 
 #include <cstdio>
 #include <map>
@@ -488,14 +489,17 @@ namespace HdInterface {
 	}
 
 	// Pixels of the key let the ones below through, pixels of the shade change their color
-	static void Compose(const Place& to, const Place& from, int32_t width, int32_t height, const uint8_t* table, int32_t shade, int32_t key)
+	// The result has a bit for every pixel of a block that hides what is below it, nullptr when no picture has blocks
+	static const uint16_t* Compose(const Place& to, const Place& from, int32_t width, int32_t height, const uint8_t* table, int32_t shade, int32_t key)
 	{
 		const HdLayer* source = IsReversed(to, from) ? nullptr : GetSource(from, width, height);
 		LogKeys(from.Canvas, key, shade);
 		HdLayer* target = GetTarget(to, source != nullptr);
 		if (target == nullptr || (source == nullptr && target->IsEmpty()))
-			return;
+			return nullptr;
 
+		static std::vector<uint16_t> covered;
+		covered.assign((size_t)width * height, 0);
 		const int32_t scale = HdLayer::Scale;
 		bool isAny = false;
 		for (int32_t y = 0; y < height; ++y)
@@ -514,6 +518,7 @@ namespace HdInterface {
 				const uint8_t after = pixel == key ? below[x] : (pixel == shade ? table[below[x]] : pixel);
 				if (block == nullptr && pixel != shade)
 				{
+					covered[(size_t)y * width + x] = 0xFFFF;
 					target->Valid[position + x] = HdLayer::Nothing;
 					continue;
 				}
@@ -536,6 +541,7 @@ namespace HdInterface {
 						const uint8_t color = block ? block[(size_t)row * stride + i] : pixel;
 						result[row][i] = color == key ? under : (color == shade ? table[under] : color);
 						isChanged |= color != key;
+						covered[(size_t)y * width + x] |= (uint16_t)((color != key && color != shade) << (row * scale + i));
 					}
 				}
 
@@ -553,6 +559,8 @@ namespace HdInterface {
 
 		if (isAny)
 			target->Include(to.X, to.Y, to.X + width, to.Y + height);
+
+		return covered.data();
 	}
 
 	bool BeforeCopy(const uint8_t* destination, int32_t destinationPitch, const uint8_t* source, int32_t sourcePitch, int32_t width, int32_t height)
@@ -577,6 +585,9 @@ namespace HdInterface {
 			Clear(target, to.X, to.Y, width, height);
 		else
 			Copy(target, to, sourceLayer, from, width, height);
+
+		if (to.Surface && from.Canvas)
+			MenuBackground::BeforeCopy(to.Surface, to.X, to.Y, width, height, IsReversed(to, from) ? from.Pixels + (ptrdiff_t)(height - 1) * from.Stride : from.Pixels, IsReversed(to, from) ? -from.Stride : from.Stride);
 
 		return true;
 	}
@@ -649,7 +660,9 @@ namespace HdInterface {
 						HdFonts::DrawCharacter(CurrentFont, CurrentCharacter, CurrentColor, *layer, from.X, from.Y, width, height, from.Pixels, from.Stride, (uint8_t)key);
 				}
 
-				Compose(to, from, width, height, nullptr, -1, (uint8_t)key);
+				const uint16_t* covered = Compose(to, from, width, height, nullptr, -1, (uint8_t)key);
+				if (to.Surface && !IsReversed(to, from))
+					MenuBackground::OnDrawBitmap(to.Surface, to.X, to.Y, width, height, from.Pixels, from.Stride, (uint8_t)key, -1, covered);
 			}
 		}
 
@@ -664,7 +677,14 @@ namespace HdInterface {
 			const Place to = Locate(destination, destinationPitch, width, height);
 			const Place from = Locate(source, sourcePitch, width, height);
 			if (to.IsKnown() && from.IsKnown())
-				Compose(to, from, width, height, table, (uint8_t)shade, key == -1 ? -1 : (uint8_t)key);
+			{
+				const uint16_t* covered = Compose(to, from, width, height, table, (uint8_t)shade, key == -1 ? -1 : (uint8_t)key);
+				if (to.Surface)
+					MenuBackground::OnShade(to.Surface, to.X, to.Y, width, height, table, IsReversed(to, from) ? nullptr : from.Pixels, from.Stride, (uint8_t)shade);
+
+				if (to.Surface && !IsReversed(to, from))
+					MenuBackground::OnDrawBitmap(to.Surface, to.X, to.Y, width, height, from.Pixels, from.Stride, key == -1 ? -1 : (uint8_t)key, (uint8_t)shade, covered);
+			}
 		}
 
 		return CopyWithShade(destination, destinationPitch, source, sourcePitch, width, height, table, shade, key);
@@ -710,8 +730,13 @@ namespace HdInterface {
 		if (HdCompose::Repeat(drawing, false, visible, target) != HdCompose::Result::Nothing)
 			layer->Include(to.X, to.Y, to.X + width, to.Y + height);
 
+		if (to.Surface)
+			MenuBackground::OnDrawSprite(to.Surface, to.X, to.Y, width, height, frame, x, y, &picture->Detailed);
+
 		return result;
 	}
+
+	static void AddAnimation(Surface* surface, int32_t x, int32_t y, int32_t width, int32_t height);
 
 	// The animations of the menus are unpacked right into the surface
 	static int32_t __stdcall DrawAnimationHook(const uint8_t* player)
@@ -730,8 +755,15 @@ namespace HdInterface {
 		if (surface == nullptr || surface->BitsPerPixel != 8 || x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > (int32_t)surface->Width || y + height > (int32_t)surface->Height)
 			return result;
 
+		AddAnimation(surface, x, y, width, height);
+		MenuBackground::OnAnimation(surface, x, y, width, height);
+		return result;
+	}
+
+	static void AddAnimation(Surface* surface, int32_t x, int32_t y, int32_t width, int32_t height)
+	{
 		if (LogFile == nullptr && KnownSizes.find(SizeKey(width, height)) == KnownSizes.end())
-			return result;
+			return;
 
 		// The archive has the lower row first
 		static std::vector<uint8_t> copy;
@@ -754,8 +786,6 @@ namespace HdInterface {
 			from.Y = 0;
 			Copy(&surface->GetHdLayer(), place, picture, from, width, height);
 		}
-
-		return result;
 	}
 
 	// The captions of the buttons are texts at first
