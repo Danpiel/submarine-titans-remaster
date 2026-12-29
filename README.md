@@ -27,6 +27,38 @@ It changes no rules, units or missions. It is made for the **GOG version 1.1.0**
 * Can skip the videos
 * A settings window in English and Russian
 
+## Before and after
+
+Left the original graphics, right the remaster: the same moment of the game, 1280×720 drawn at 5120×2880, a piece of the picture in full size.
+
+![A building of the White Sharks before and after](docs/images/compare-base.jpg)
+
+*White Sharks: a building*
+
+![Another building of the White Sharks before and after](docs/images/compare-dock.jpg)
+
+*White Sharks: another building*
+
+![Boats of the Black Octopi before and after](docs/images/compare-octopi.jpg)
+
+*Black Octopi: boats*
+
+![Boats of the Silicons before and after](docs/images/compare-silicons.jpg)
+
+*Silicons: boats*
+
+![An explosion before and after](docs/images/compare-explosion.jpg)
+
+*A boat blows up*
+
+![The edge of the fog of war before and after](docs/images/compare-fog.jpg)
+
+*The edge of the fog of war (piece shown at half size)*
+
+![The interface at 100 and at 150 percent](docs/images/compare-interface.jpg)
+
+*Interface scale at 2560×1440: 100% on the left, 150% on the right, the map stays the same*
+
 ## Install
 
 1. Install [Submarine Titans from GOG](https://www.gog.com/game/submarine_titans).
