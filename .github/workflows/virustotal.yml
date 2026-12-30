@@ -1,14 +1,15 @@
-# Has VirusTotal look at the files of a build or of the latest release. The result is on the page of the run.
+# Scans the files of the latest release with VirusTotal and writes the result into both READMEs.
 # Setup.exe itself is too large for it (650 MB at most): build.yml checks that it holds the same programs as Setup-small.exe.
-# Only started by hand, for example: gh workflow run virustotal.yml -f build=<number of a run of Build>. Needs the secret VT_API_KEY.
+# Runs after every release, and by hand for a fresh result. Needs the secret VT_API_KEY.
 name: VirusTotal
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       build:
-        description: 'Number of a run of Build. Empty: the latest release'
+        description: 'Number of a run of Build: look at its files before they are released, without changing the READMEs'
 permissions:
-  contents: read
+  contents: write
   actions: read
   attestations: read
 concurrency: virustotal
@@ -21,6 +22,8 @@ jobs:
       BUILD: ${{ inputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
       - name: Fetch the files as everyone gets them
         run: |
           if [ -n "$BUILD" ]; then gh run download "$BUILD" --name Setup --dir files
@@ -32,6 +35,14 @@ jobs:
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
         run: |
-          python3 .github/virustotal.py files \
+          python3 .github/virustotal.py files "$([ -n "$BUILD" ] || gh release view --json tagName --jq .tagName)" \
             Setup-small.exe 'Setup-small.exe!core/Submarine Titans Remaster.exe' 'Setup-small.exe!core/subtitans.dll' \
             'Setup-small.exe!core/d3drm.dll' Setup-linux-small.run
+      - name: Write the result into the READMEs
+        run: |
+          git diff --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am 'README: new report of VirusTotal'
+          git pull --rebase
+          git push

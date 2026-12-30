@@ -10,6 +10,7 @@
 * [Linux](#linux)
 * [Updating and removing](#updating-and-removing)
 * [Problems](#problems)
+* [A file is in quarantine](#a-file-is-in-quarantine)
 * [Settings file](#settings-file)
 * [Without a window](#without-a-window)
 * [Known limits](#known-limits)
@@ -147,6 +148,9 @@ If an installation was interrupted, start it again: it goes on, or takes everyth
 
 ## Problems
 
+#### An antivirus program has taken a file away
+See [A file is in quarantine](#a-file-is-in-quarantine).
+
 #### "This is not the GOG version 1.1.0"
 The installer checks `ST.exe`. It has to be the unchanged file from GOG: install the game again from there.
 
@@ -179,6 +183,18 @@ The installer looks for the files of the disc «Морские Титаны» of
 
 #### The new graphics are missing
 Start `Setup.exe` again, not `Setup-small.exe`, and check **New graphics HD 4K**. In the settings **Graphics** has to be set to the new ones.
+
+## A file is in quarantine
+
+The programs are new and not signed by a company, so an antivirus program can take them for malware. Microsoft Defender then moves a file to quarantine, for example `subtitans.dll` or `Setup.exe`, and the game starts without the remaster or not at all.
+
+1. **Check the file first.** With the [GitHub CLI](https://cli.github.com) and `Setup.exe` at hand: `gh attestation verify Setup.exe --repo Danpiel/submarine-titans-remaster`. If it isn't confirmed, restore nothing and download `Setup.exe` anew from the [release page](https://github.com/Danpiel/submarine-titans-remaster/releases/latest). Releases before 1.2.1 have no such record.
+2. **Exclude the folder of the game**, otherwise Defender takes the file again: **Windows Security** → **Virus & threat protection** → **Manage settings** → **Add or remove exclusions** → **Add an exclusion** → **Folder**. Choose only the folder of the game, not the whole drive and not the downloads: Defender doesn't watch what happens in an excluded folder.
+3. **Get the file back.** Start `Setup.exe` again: it puts back what is missing and keeps your settings. Or by hand: **Windows Security** → **Virus & threat protection** → **Protection history** → the entry with the file → **Actions** → **Restore**.
+
+If `Setup.exe` itself is in quarantine, restore it the same way. When Defender reports it again, choose **Allow on device** in the new entry. The history only goes back two weeks, after that download the file again.
+
+Other antivirus programs have a quarantine and exclusions too, look for them in their settings.
 
 ## Settings file
 
