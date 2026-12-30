@@ -20,6 +20,18 @@ You can check it yourself:
 * **VirusTotal** has about 70 antivirus programs look at every release. It takes files of up to 650 MB, so it gets `Setup-small.exe`, which holds the same programs as `Setup.exe`. Here is what they say:
 
 <!-- virustotal: written by .github/virustotal.py -->
+| File | Antivirus programs that object | |
+| --- | --- | --- |
+| `Setup-small.exe` | **5** of 67 (APEX, CrowdStrike, Malwarebytes, Symantec, Trapmine) | [report](https://www.virustotal.com/gui/file/9d1a913acfbe02870a6d71a5f6a75e3ac51fd994ab611a7b9362f46155f79d19) |
+| `Setup-small.exe` → `Submarine Titans Remaster.exe` | **6** of 70 (APEX, Malwarebytes, MaxSecure, Microsoft, Trapmine, TrendMicro-HouseCall) | [report](https://www.virustotal.com/gui/file/94468f4913885345da961170df79beeb62c28c00725110a0373dd1649bd16e29) |
+| `Setup-small.exe` → `subtitans.dll` | **2** of 70 (Cynet, Microsoft) | [report](https://www.virustotal.com/gui/file/1c5babca49f803ec167522e321044b3b426efdf35a3fd108aaf94e9f4da3e8e0) |
+| `Setup-small.exe` → `d3drm.dll` | **3** of 70 (APEX, Cynet, Webroot) | [report](https://www.virustotal.com/gui/file/a42857d1bff48f67cdc0f38d7756d3d15fd8b119e232985d7b489c11ca5b023e) |
+| `Setup-small.exe` → `Uninstall.exe` | **6** of 62 (APEX, Malwarebytes, MaxSecure, Microsoft, Sophos, Trapmine) | [report](https://www.virustotal.com/gui/file/1cd2d31181c3ce5d750c22b551dac2cb88aee8e6ec1be7629b5c8bb29b2a4780) |
+| `Setup-linux-small.run` | **1** of 64 (Microsoft) | [report](https://www.virustotal.com/gui/file/77a53186c99366f1d3ba2cd270e5bdcd8c370df126e498f145aa897ffebb528e) |
+
+*Files of [version 1.2.1](../../releases/tag/v1.2.1), checked on 2026-12-30 ([log](https://github.com/Danpiel/submarine-titans-remaster/actions/runs/52722531363)).*
+
+Names with `ml` or `confidence` in the reports are guesses of machine learning. New programs without a signature get them easily.
 <!-- /virustotal -->
 
 ## About the remaster

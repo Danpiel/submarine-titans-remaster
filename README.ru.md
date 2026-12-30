@@ -22,6 +22,18 @@ Windows предупреждает о файле? Он не подписан: н
 * **VirusTotal** проверяет каждый релиз примерно 70 антивирусами. Он принимает файлы до 650 МБ, поэтому получает `Setup-small.exe`, где те же программы, что и в `Setup.exe`. Вот что они говорят:
 
 <!-- virustotal: written by .github/virustotal.py -->
+| Файл | Сколько антивирусов против | |
+| --- | --- | --- |
+| `Setup-small.exe` | **5** из 67 (APEX, CrowdStrike, Malwarebytes, Symantec, Trapmine) | [отчёт](https://www.virustotal.com/gui/file/9d1a913acfbe02870a6d71a5f6a75e3ac51fd994ab611a7b9362f46155f79d19) |
+| `Setup-small.exe` → `Submarine Titans Remaster.exe` | **6** из 70 (APEX, Malwarebytes, MaxSecure, Microsoft, Trapmine, TrendMicro-HouseCall) | [отчёт](https://www.virustotal.com/gui/file/94468f4913885345da961170df79beeb62c28c00725110a0373dd1649bd16e29) |
+| `Setup-small.exe` → `subtitans.dll` | **2** из 70 (Cynet, Microsoft) | [отчёт](https://www.virustotal.com/gui/file/1c5babca49f803ec167522e321044b3b426efdf35a3fd108aaf94e9f4da3e8e0) |
+| `Setup-small.exe` → `d3drm.dll` | **3** из 70 (APEX, Cynet, Webroot) | [отчёт](https://www.virustotal.com/gui/file/a42857d1bff48f67cdc0f38d7756d3d15fd8b119e232985d7b489c11ca5b023e) |
+| `Setup-small.exe` → `Uninstall.exe` | **6** из 62 (APEX, Malwarebytes, MaxSecure, Microsoft, Sophos, Trapmine) | [отчёт](https://www.virustotal.com/gui/file/1cd2d31181c3ce5d750c22b551dac2cb88aee8e6ec1be7629b5c8bb29b2a4780) |
+| `Setup-linux-small.run` | **1** из 64 (Microsoft) | [отчёт](https://www.virustotal.com/gui/file/77a53186c99366f1d3ba2cd270e5bdcd8c370df126e498f145aa897ffebb528e) |
+
+*Файлы [версии 1.2.1](../../releases/tag/v1.2.1), проверено 30.12.2026 ([журнал](https://github.com/Danpiel/submarine-titans-remaster/actions/runs/52722531363)).*
+
+Названия с `ml` или `confidence` в отчётах — это догадки машинного обучения. Новые программы без подписи легко под них попадают.
 <!-- /virustotal -->
 
 ## О ремастере
