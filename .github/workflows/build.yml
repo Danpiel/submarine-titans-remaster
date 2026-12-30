@@ -36,6 +36,7 @@ jobs:
           grep -F "AssemblyVersion(\"${GITHUB_REF_NAME#v}.0\")" installer/Installer.cs
           grep -F "AssemblyVersion(\"${GITHUB_REF_NAME#v}.0\")" installer/Launcher.cs
           grep -F "VERSION = '${GITHUB_REF_NAME#v}'" installer/linux.py
+          grep -F "VERSION_TEXT \"${GITHUB_REF_NAME#v}\"" shared/version.rc
       - name: Libraries
         run: msbuild.exe SubTitans.sln -p:Configuration=Release -p:Platform=x86 -p:PlatformToolset=v143 -m -v:minimal
       # The only thing that isn't made here: they come from the latest release, and installer/files/pictures.txt says what they have to be
@@ -63,12 +64,10 @@ jobs:
         run: |
           python - <<'PY'
           import zipfile
-          def look(name):
-              f = open(name, 'rb'); f.seek(-16, 2); start = int.from_bytes(f.read(8), 'little'); f.seek(0); program = f.read(start); z = zipfile.ZipFile(name)
-              return program, {n: z.read(n) for n in z.namelist() if n.startswith('core/')}, {n for n in z.namelist() if not n.startswith('core/') and not n.endswith('/')}
-          large, small = look('out/Setup.exe'), look('out/Setup-small.exe'); more = sorted(large[2] - small[2])
-          assert large[:2] == small[:2] and small[2] == {'files.txt'} and all(n.startswith('hd/hd/') and n.endswith(('.hdp', '.jpg')) for n in more)
-          print('the same program and', len(small[1]), 'files, and also:', *more, sep='\n  ')
+          small = open('out/Setup-small.exe', 'rb').read(); f = open('out/Setup.exe', 'rb'); names = zipfile.ZipFile('out/Setup.exe').namelist()
+          assert f.read(len(small)) == small; f.seek(-16, 2); assert f.read() == len(small).to_bytes(8, 'little') + b'STREMAST'
+          assert all(n == 'files.txt' or n.startswith('hd/hd/') and n.endswith(('.hdp', '.jpg')) or n.endswith('/') for n in names)
+          print('Setup-small.exe, byte for byte, and behind it:', *names, sep='\n  ')
           PY
       - name: Record of the build, for gh attestation verify
         if: github.ref_type == 'tag'

@@ -117,7 +117,7 @@ The game itself and the Russian translation of 1C. The remaster doesn't run with
 The high resolution pictures are in the installer, not in the repository. They were made from the artwork of the game with the upscaling network [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)
 and are of no use without the game. The rights to that artwork stay with its owners, and the MIT licence of the code doesn't cover the pictures.
 
-`Setup-small.exe` in the release is the same installer without the high resolution pictures (0.7 MB): for a slow connection, or to update a remaster that has them already. `Setup-linux-small.run` is the same for Linux.
+`Setup-small.exe` in the release is the same installer without the high resolution pictures (0.9 MB): for a slow connection, or to update a remaster that has them already. `Setup-linux-small.run` is the same for Linux.
 
 ## Build
 

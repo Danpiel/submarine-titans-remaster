@@ -1,8 +1,9 @@
 // Installs the remaster over Submarine Titans (GOG 1.1.0) or into a separate copy of it, and takes it back out.
 //
-// The files to install are a zip (see build.py): either appended to the program, which makes it a single file, or in remaster.dat beside it.
+// The files to install are a zip in the resources of the program (see build.py). The high resolution pictures are too large for that:
+// they are a second zip, either appended to the program, which makes it a single file, or in remaster.dat beside it.
 // Windows Defender reads a program completely before it starts, so a big single file shows no window for a while. The second way avoids that.
-// The copy of the program in the game folder has no files to install and only removes.
+// Uninstall.exe in the game folder is the same program without any files and only removes.
 // Before the first file of the game changes, all files that will be replaced lie in remaster\backup and are listed in remaster\files.txt.
 // So the game can be put back after an interrupted installation too, and installing again continues it.
 //
@@ -30,6 +31,9 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Submarine Titans Remaster")]
+[assembly: AssemblyDescription("Installs and removes Submarine Titans Remaster, https://github.com/Danpiel/submarine-titans-remaster")]
+[assembly: AssemblyCompany("Danpiel")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Danpiel, MIT License")]
 [assembly: AssemblyProduct("Submarine Titans Remaster")]
 [assembly: AssemblyVersion("1.2.1.0")]
 
@@ -51,51 +55,63 @@ class SetupException : Exception
 class Payload : IDisposable
 {
 	/// <summary>Source: where the file lies on the 1C disc, null if the installer brings it along.</summary>
-	public class Item { public string Part, Path, Hash, Source; public long Size; }
+	public class Item { public string Part, Path, Hash, Source; public long Size; public ZipArchive Zip; }
 
 	public const string FileName = "remaster.dat";
 	public readonly List<Item> Items = new List<Item>();
-	readonly ZipArchive zip;
+	readonly List<ZipArchive> zips = new List<ZipArchive>();
 
 	// An appended zip is followed by its start and this mark
 	static readonly byte[] Mark = Encoding.ASCII.GetBytes("STREMAST");
 
-	/// <summary>Length of the program without the appended files.</summary>
-	public static long ProgramLength(string program)
-	{
-		using (var file = File.OpenRead(program))
-		{
-			var end = new byte[16];
-			file.Seek(-end.Length, SeekOrigin.End);
-			for (int read = 0; read < end.Length;) { int part = file.Read(end, read, end.Length - read); if (part == 0) throw new EndOfStreamException(); read += part; }
-			long start = BitConverter.ToInt64(end, 0);
-			return end.Skip(8).SequenceEqual(Mark) && start > 0 && start < file.Length ? start : file.Length;
-		}
-	}
-
 	/// <summary>The files for this program, or null.</summary>
 	public static Payload Find(string program)
 	{
+		var own = Assembly.GetExecutingAssembly().GetManifestResourceStream("files");
+		if (own == null) return null;
+		var payload = new Payload(); payload.Add(own);
 		string beside = Path.Combine(Path.GetDirectoryName(program), FileName);
-		long start = ProgramLength(program), length = new FileInfo(program).Length;
-		if (start < length) return new Payload(new Part(File.OpenRead(program), start, length - start - 16));
-		return File.Exists(beside) ? new Payload(File.OpenRead(beside)) : null;
+		var file = File.OpenRead(program); var reader = new BinaryReader(file);
+		file.Position = file.Length - 16;
+		long start = reader.ReadInt64();
+		if (reader.ReadBytes(8).SequenceEqual(Mark) && start > 0 && start < file.Length - 16) payload.Add(new Part(file, start, file.Length - start - 16));
+		else
+		{
+			bool isWhole = file.Length <= LengthOfProgram(reader); file.Dispose();
+			if (!isWhole) { payload.Dispose(); throw new InvalidDataException(); }	// Something is appended, but its end is missing
+			if (File.Exists(beside)) payload.Add(File.OpenRead(beside));
+		}
+		return payload;
 	}
 
-	public Payload(Stream file)
+	/// <summary>Where the last section of a program ends.</summary>
+	static long LengthOfProgram(BinaryReader program)
 	{
-		zip = new ZipArchive(file, ZipArchiveMode.Read);
+		var file = program.BaseStream; long end = 0;
+		file.Position = 60; int header = program.ReadInt32();
+		file.Position = header + 6; int count = program.ReadUInt16();
+		file.Position = header + 20; int first = header + 24 + program.ReadUInt16();
+		for (int i = 0; i < count; i++) { file.Position = first + 40 * i + 16; long size = program.ReadUInt32(); end = Math.Max(end, size + program.ReadUInt32()); }
+		return end;
+	}
+
+	void Add(Stream file)
+	{
+		var zip = new ZipArchive(file, ZipArchiveMode.Read); zips.Add(zip);
+		var added = new List<Item>();
 		using (var reader = new StreamReader(zip.GetEntry("files.txt").Open()))
 			for (string line; (line = reader.ReadLine()) != null;)
 			{
 				var f = line.Split('\t');
-				Items.Add(new Item { Part = f[0], Hash = f[1], Size = long.Parse(f[2]), Path = f[3], Source = f.Length > 4 ? f[4] : null });
+				added.Add(new Item { Part = f[0], Hash = f[1], Size = long.Parse(f[2]), Path = f[3], Source = f.Length > 4 ? f[4] : null, Zip = zip });
 			}
+		Items.RemoveAll(i => i.Source != null && added.Any(a => a.Part == i.Part));	// The Russian files are here, no disc is needed
+		Items.AddRange(added);
 	}
 
 	public bool Has(string part) { return Items.Any(i => i.Part == part); }
 	public long SizeOf(string part) { return Items.Where(i => i.Part == part).Sum(i => i.Size); }
-	public Stream Read(Item item) { return item.Source != null ? File.OpenRead(Path.Combine(disc, item.Source)) : zip.GetEntry(item.Part + "/" + item.Path.Replace('\\', '/')).Open(); }
+	public Stream Read(Item item) { return item.Source != null ? File.OpenRead(Path.Combine(disc, item.Source)) : item.Zip.GetEntry(item.Part + "/" + item.Path.Replace('\\', '/')).Open(); }
 
 	// --- The 1C disc
 
@@ -134,7 +150,7 @@ class Payload : IDisposable
 		return "";
 	}
 
-	public void Dispose() { zip.Dispose(); }
+	public void Dispose() { foreach (var zip in zips) zip.Dispose(); }
 
 	/// <summary>A part of a file as a stream of its own.</summary>
 	class Part : Stream
@@ -403,7 +419,6 @@ class Setup
 				foreach (var item in russian.OrderBy(i => i.Path == Marker))	// The marker last: an interrupted copy still counts as English
 					CopyFile(Path.Combine(target, @"lang\ru", item.Path), Path.Combine(target, item.Path));
 
-			CopyProgram(target, record);
 			MakeShortcuts(target, record, options.Shortcuts);
 			RemoveOld(target, record);
 			WriteSettings(payload, settings, hadHd || items.Any(i => i.Part == "hd"), !hadHd);
@@ -468,24 +483,6 @@ class Setup
 		if (old != null) foreach (Match m in Regex.Matches(old, "(?m)^(\\w+)=([^\r\n]*)")) set(m.Groups[1].Value, m.Groups[2].Value.Replace("$", "$$"));
 		if (!hasHd) set("HdSprites", "false"); else if (isNewHd) set("HdSprites", "true");
 		File.WriteAllText(file, text);
-	}
-
-	static void CopyProgram(string target, Record record)
-	{
-		const string name = @"remaster\Uninstall.exe";
-		record.Added.Add(name); record.Save();
-		Delete(Path.Combine(target, name));
-		// Only the program itself
-		string own = Application.ExecutablePath;
-		long left = Payload.ProgramLength(own);
-		using (var from = File.OpenRead(own))
-		using (var to = File.Create(Path.Combine(target, name)))
-			for (var buffer = new byte[1 << 16]; left > 0;)
-			{
-				int read = from.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
-				if (read == 0) throw new EndOfStreamException();
-				to.Write(buffer, 0, read); left -= read;
-			}
 	}
 
 	// --- Shortcuts
@@ -986,7 +983,7 @@ static class Program
 			string folder = args.Length == 2 && args[0] == "--folder" ? args[1] : null;
 			if (payload == null && folder == null)
 			{
-				if (problem == null && !Setup.IsInstalled(Path.GetDirectoryName(Path.GetDirectoryName(own)) ?? "")) problem = L.T("В установщике нет содержимого ремастера: файл скопирован не полностью или рядом нет ", "The installer has no files of the remaster: it was not copied completely, or this file is missing beside it: ") + Payload.FileName + ".";
+				if (problem == null && !Setup.IsInstalled(Path.GetDirectoryName(Path.GetDirectoryName(own)) ?? "")) problem = L.T("Этот файл умеет только откатывать, запускайте его в папке игры.", "This file can only remove the remaster, start it in the folder of the game.");
 				if (problem != null) { MessageBox.Show(problem, "Submarine Titans Remaster"); return 1; }
 				// Started in the game folder: go on from a copy, so that this file can be deleted too
 				folder = Path.GetDirectoryName(Path.GetDirectoryName(own));

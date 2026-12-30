@@ -3,7 +3,7 @@ For **Submarine Titans GOG 1.1.0**, you need your own copy of the game.
 | File | |
 | --- | --- |
 | **`Setup.exe`** (about 900 MB) | Everything in one file, with the new graphics |
-| `Setup-small.exe` (0.7 MB) | The same without the new graphics |
+| `Setup-small.exe` (0.9 MB) | The same without the new graphics |
 | **`Setup-linux.run`** (about 900 MB) | For Linux, with the new graphics. Start it with `python3 Setup-linux.run`, the game needs Wine |
 | `Setup-linux-small.run` (0.6 MB) | For Linux without the new graphics |
 
@@ -34,7 +34,7 @@ The game and the Russian translation are not included. The new graphics were mad
 | Файл | |
 | --- | --- |
 | **`Setup.exe`** (около 900 МБ) | Всё в одном файле, с новой графикой |
-| `Setup-small.exe` (0,7 МБ) | То же без новой графики |
+| `Setup-small.exe` (0,9 МБ) | То же без новой графики |
 | **`Setup-linux.run`** (около 900 МБ) | Для Linux, с новой графикой. Запуск: `python3 Setup-linux.run`, игре нужен Wine |
 | `Setup-linux-small.run` (0,6 МБ) | Для Linux без новой графики |
 

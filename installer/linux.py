@@ -94,6 +94,8 @@ class Payload:
         self.zip = zipfile.ZipFile(file)
         self.names = {name.replace('\\', '/').lower(): name for name in self.zip.namelist()}
         self.items = [self.Item(line.split('\t')) for line in self.zip.read('files.txt').decode('utf-8-sig').splitlines() if line]
+        if not self.has('core'):  # Setup.exe for Windows has only the big files in its zip
+            raise KeyError('core')
         self.disc = None
 
     @staticmethod
@@ -102,7 +104,7 @@ class Payload:
         own = Path(__file__).resolve()
         if own.parent.is_file():
             own = own.parent  # This program runs out of a zip
-        files = [Path(given)] if given else [own, *(own.parent / name for name in ('Setup.exe', 'Setup-small.exe', 'remaster.dat'))]
+        files = [Path(given)] if given else [own, *(own.parent / name for name in ('Setup-linux.run', 'Setup-linux-small.run'))]
         for file in files:
             if file.is_file() and zipfile.is_zipfile(file):
                 try:

@@ -39,13 +39,13 @@ namespace MemoryWriter {
 		unsigned long* addressPointer = (unsigned long*)address;
 
 		unsigned long previousProtection = 0;
-		if (VirtualProtectEx(currentProcess, addressPointer, length, PAGE_EXECUTE_READWRITE, &previousProtection) == FALSE)
+		if (VirtualProtect(addressPointer, length, PAGE_EXECUTE_READWRITE, &previousProtection) == FALSE)
 			return false;
 
 		memcpy(addressPointer, bytes, length);
 
 		FlushInstructionCache(currentProcess, addressPointer, length); // Failing is ok...ish
 
-		return VirtualProtectEx(currentProcess, addressPointer, length, previousProtection, &previousProtection) == TRUE;
+		return VirtualProtect(addressPointer, length, previousProtection, &previousProtection) == TRUE;
 	}
 }

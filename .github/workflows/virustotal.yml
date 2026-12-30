@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ inputs.build && github.ref || 'main' }}
       - name: Fetch the files as everyone gets them
         run: |
           if [ -n "$BUILD" ]; then gh run download "$BUILD" --name Setup --dir files
@@ -37,7 +37,7 @@ jobs:
         run: |
           python3 .github/virustotal.py files "$([ -n "$BUILD" ] || gh release view --json tagName --jq .tagName)" \
             Setup-small.exe 'Setup-small.exe!core/Submarine Titans Remaster.exe' 'Setup-small.exe!core/subtitans.dll' \
-            'Setup-small.exe!core/d3drm.dll' Setup-linux-small.run
+            'Setup-small.exe!core/d3drm.dll' 'Setup-small.exe!core/remaster/Uninstall.exe' Setup-linux-small.run
       - name: Write the result into the READMEs
         run: |
           git diff --quiet && exit 0

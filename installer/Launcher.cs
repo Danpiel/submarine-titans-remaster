@@ -22,6 +22,9 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Submarine Titans Remaster")]
+[assembly: AssemblyDescription("Starts Submarine Titans and has its settings, https://github.com/Danpiel/submarine-titans-remaster")]
+[assembly: AssemblyCompany("Danpiel")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Danpiel, MIT License")]
 [assembly: AssemblyProduct("Submarine Titans Remaster")]
 [assembly: AssemblyVersion("1.2.1.0")]
 

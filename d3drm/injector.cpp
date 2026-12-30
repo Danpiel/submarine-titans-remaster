@@ -92,7 +92,7 @@ namespace Injector {
 		unsigned long* originPointer = (unsigned long*)origin;
 
 		unsigned long previousProtection = 0;
-		if (VirtualProtectEx(currentProcess, originPointer, length, PAGE_EXECUTE_READWRITE, &previousProtection) == FALSE)
+		if (VirtualProtect(originPointer, length, PAGE_EXECUTE_READWRITE, &previousProtection) == FALSE)
 			return false;
 
 		// Hard length limit of 6...
@@ -108,13 +108,11 @@ namespace Injector {
 			bytesToCopy[i + 1] = *(destByte + i);
 		}
 
-		SIZE_T writtenBytes = 0;
-		if (WriteProcessMemory(currentProcess, originPointer, bytesToCopy, length, &writtenBytes) == FALSE)
-			return false;
+		memcpy(originPointer, bytesToCopy, length);
 
 		FlushInstructionCache(currentProcess, originPointer, length);
 
-		if (VirtualProtectEx(currentProcess, originPointer, length, previousProtection, &previousProtection) == FALSE)
+		if (VirtualProtect(originPointer, length, previousProtection, &previousProtection) == FALSE)
 			return false;
 
 		return true;
