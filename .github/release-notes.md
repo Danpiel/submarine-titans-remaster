@@ -9,7 +9,7 @@ For **Submarine Titans GOG 1.1.0**, you need your own copy of the game.
 
 Start it and follow the window. `Setup.exe` is not signed, so Windows may warn about it. By default the remaster goes into a copy of the game, and it can be removed again.
 
-**New in 1.2.1:** GitHub builds these files from the public code, and VirusTotal scans them: [is it safe?](https://github.com/Danpiel/submarine-titans-remaster#is-it-safe) The remaster itself is the same as in 1.2.0.
+**New in 1.2.1:** GitHub builds these files from the public code and signs a record of it: [is it safe?](https://github.com/Danpiel/submarine-titans-remaster#is-it-safe) The remaster itself is the same as in 1.2.0.
 
 New in 1.2:
 
@@ -40,7 +40,7 @@ The game and the Russian translation are not included. The new graphics were mad
 
 Запустите и следуйте подсказкам в окне. `Setup.exe` не подписан, поэтому Windows может предупредить о нём. По умолчанию ремастер ставится в копию игры, его можно откатить.
 
-**Новое в 1.2.1:** эти файлы собирает GitHub из открытого кода, а VirusTotal их проверяет: [безопасно ли это?](https://github.com/Danpiel/submarine-titans-remaster/blob/main/README.ru.md#безопасно-ли-это) Сам ремастер тот же, что в 1.2.0.
+**Новое в 1.2.1:** эти файлы собирает GitHub из открытого кода и подписывает запись об этом: [безопасно ли это?](https://github.com/Danpiel/submarine-titans-remaster/blob/main/README.ru.md#безопасно-ли-это) Сам ремастер тот же, что в 1.2.0.
 
 Новое в 1.2:
 

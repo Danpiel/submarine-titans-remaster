@@ -8,7 +8,15 @@
 2. **[Download Setup.exe](../../releases/latest/download/Setup.exe)** (900 MB, everything in one file), start it and press **Install**.
 3. Play with the shortcut **Submarine Titans Remaster** on the desktop.
 
-Windows shows a warning? The file is not signed: press **More info**, then **Run anyway**. You need 2.4 GB of free space. [More about installing](#install) · [Linux](#linux)
+Windows shows a warning? The file is not signed: press **More info**, then **Run anyway** ([is it safe?](#is-it-safe)). You need 2.4 GB of free space. [More about installing](#install) · [Linux](#linux)
+
+## Is it safe?
+
+You can check it yourself:
+
+* **GitHub builds the installers**, not somebody's computer: from the code in this repository, [in public](../../actions/workflows/build.yml). Every release since 1.2.1 has a [signed build record](../../attestations). To compare your download with it: `gh attestation verify Setup.exe --repo Danpiel/submarine-titans-remaster`
+* **The new graphics in `Setup.exe` are only data.** Each file is compared with a [list in this repository](installer/files/pictures.txt), and the build of every release checks that everything else is the same as in `Setup-small.exe`
+* **An antivirus program may still object:** the programs are new and not signed by a company, and Microsoft Defender has blocked `subtitans.dll` before. The build record tells you whether your file is the one GitHub has built from this code
 
 ## About the remaster
 
@@ -105,18 +113,19 @@ The game itself and the Russian translation of 1C. The remaster doesn't run with
 The high resolution pictures are in the installer, not in the repository. They were made from the artwork of the game with the upscaling network [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)
 and are of no use without the game. The rights to that artwork stay with its owners, and the MIT licence of the code doesn't cover the pictures.
 
-`Setup-small.exe` in the release is the same installer without the high resolution pictures (0.5 MB): for a slow connection, or to update a remaster that has them already. `Setup-linux-small.run` is the same for Linux.
+`Setup-small.exe` in the release is the same installer without the high resolution pictures (0.7 MB): for a slow connection, or to update a remaster that has them already. `Setup-linux-small.run` is the same for Linux.
 
 ## Build
 
-Needs Visual Studio 2022 or its Build Tools with C++ for x86, Python 3.11 and 7-Zip.
+GitHub does this for every release, see [build.yml](.github/workflows/build.yml): a tag `v<version>` builds and publishes. To do it yourself you need Visual Studio 2022 or its Build Tools with C++ for x86, Python 3.11 and 7-Zip.
 
 ```
 msbuild SubTitans.sln /p:Configuration=Release /p:Platform=x86 /p:PlatformToolset=v143
-python installer/build.py Release out
+python installer/pictures.py <a published Setup.exe> pictures
+python installer/build.py Release out pictures --linux --small
 ```
 
-`out\Setup.exe` is the installer without the high resolution pictures. With a third folder that contains `hd\{sprites,land,interface,pictures}.hdp` they are packed too, and with them the pictures of the start program, `hd\launcher\{title-en,cockpit}.jpg`. `--linux` makes `out\Setup-linux.run` as well.
+`pictures.py` takes the high resolution pictures out of an installer and compares them with [a list](installer/files/pictures.txt): they are the only thing that isn't made from this repository. Without them and `pictures` in the last line, `out\Setup.exe` is the small installer. `--linux` makes the ones for Linux as well, `--small` the small ones.
 
 `installer/test.py` (Windows) and `installer/test_linux.py` (Linux) check installing, updating, interrupting and removing on copies of the game.
 
