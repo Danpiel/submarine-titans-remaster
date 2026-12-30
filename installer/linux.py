@@ -13,7 +13,7 @@ if sys.version_info < (3, 8):
 import argparse, fcntl, glob, hashlib, json, os, re, shutil, signal, subprocess, zipfile
 from pathlib import Path
 
-VERSION = '1.2.0'
+VERSION = '1.2.1'
 GAME_HASH = '86fad7845393f34671993fb767d345bb471a764548a2618da835637a926284de'  # ST.exe of GOG 1.1.0
 MARKER = 'ST_String.dll'  # Tells the language, the Windows programs use it the same way
 SETTINGS = 'subtitans.ini'

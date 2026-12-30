@@ -31,7 +31,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Submarine Titans Remaster")]
 [assembly: AssemblyProduct("Submarine Titans Remaster")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
 
 /// <summary>Texts in two languages: Russian for everyone who has it anywhere in Windows, also as a keyboard only.</summary>
 static class L

@@ -23,7 +23,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Submarine Titans Remaster")]
 [assembly: AssemblyProduct("Submarine Titans Remaster")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
 
 /// <summary>Texts of the window. Its language can be changed while it's open.</summary>
 static class Texts
