@@ -1,9 +1,19 @@
 # Submarine Titans Remaster
 
+*[По-русски](README.ru.md)* · **[Download](../../releases/latest)** · **[Guide](docs/GUIDE.md)**: installing, all settings, problems
+
+## Quick start
+
+1. Install [Submarine Titans from GOG](https://www.gog.com/game/submarine_titans).
+2. **[Download Setup.exe](../../releases/latest/download/Setup.exe)** (900 MB, everything in one file), start it and press **Install**.
+3. Play with the shortcut **Submarine Titans Remaster** on the desktop.
+
+Windows shows a warning? The file is not signed: press **More info**, then **Run anyway**. You need 2.4 GB of free space. [More about installing](#install) · [Linux](#linux)
+
+## About the remaster
+
 An unofficial remaster of **Submarine Titans** (Ellipse Studios, 2000): the game runs on today's computers, in wide screen and with new high resolution graphics.
 It changes no rules, units or missions. It is made for the **GOG version 1.1.0** and needs your own copy of the game.
-
-*[По-русски](README.ru.md)* · **[Download](../../releases/latest)** · **[Guide](docs/GUIDE.md)**: installing, all settings, problems
 
 ![A mission in wide screen with a larger interface](docs/images/game.jpg)
 
