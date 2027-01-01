@@ -23,14 +23,14 @@ You can check it yourself:
 <!-- virustotal: written by .github/virustotal.py -->
 | File | Antivirus programs that object | |
 | --- | --- | --- |
-| `Setup-small.exe` | **5** of 67 (APEX, CrowdStrike, Malwarebytes, Symantec, Trapmine) | [report](https://www.virustotal.com/gui/file/9d1a913acfbe02870a6d71a5f6a75e3ac51fd994ab611a7b9362f46155f79d19) |
-| `Setup-small.exe` → `Submarine Titans Remaster.exe` | **6** of 70 (APEX, Malwarebytes, MaxSecure, Microsoft, Trapmine, TrendMicro-HouseCall) | [report](https://www.virustotal.com/gui/file/94468f4913885345da961170df79beeb62c28c00725110a0373dd1649bd16e29) |
-| `Setup-small.exe` → `subtitans.dll` | **2** of 70 (Cynet, Microsoft) | [report](https://www.virustotal.com/gui/file/1c5babca49f803ec167522e321044b3b426efdf35a3fd108aaf94e9f4da3e8e0) |
-| `Setup-small.exe` → `d3drm.dll` | **3** of 70 (APEX, Cynet, Webroot) | [report](https://www.virustotal.com/gui/file/a42857d1bff48f67cdc0f38d7756d3d15fd8b119e232985d7b489c11ca5b023e) |
-| `Setup-small.exe` → `Uninstall.exe` | **6** of 62 (APEX, Malwarebytes, MaxSecure, Microsoft, Sophos, Trapmine) | [report](https://www.virustotal.com/gui/file/1cd2d31181c3ce5d750c22b551dac2cb88aee8e6ec1be7629b5c8bb29b2a4780) |
-| `Setup-linux-small.run` | **1** of 64 (Microsoft) | [report](https://www.virustotal.com/gui/file/77a53186c99366f1d3ba2cd270e5bdcd8c370df126e498f145aa897ffebb528e) |
+| `Setup-small.exe` | **13** of 70 (APEX, Arcabit, BitDefender, CTX, CrowdStrike, Emsisoft, GData, Kaspersky, Malwarebytes, MicroWorld-eScan, Microsoft, Tamiza, Trapmine) | [report](https://www.virustotal.com/gui/file/3582c0b1e90d1dc6137dec489e63f0b5a78dc157066fdfb18a8630b4fbec970b) |
+| `Setup-small.exe` → `Submarine Titans Remaster.exe` | **5** of 70 (APEX, CrowdStrike, Malwarebytes, MaxSecure, Trapmine) | [report](https://www.virustotal.com/gui/file/d6a8136cf3e0057fede77e8a7cbf7060b718cf90eedbc6fec993f11f7890154d) |
+| `Setup-small.exe` → `subtitans.dll` | **0** of 58 | [report](https://www.virustotal.com/gui/file/f087964b410ad33c65f7fde27aeb8f41713a7636a549aefc980afd68de45b06f) |
+| `Setup-small.exe` → `d3drm.dll` | **5** of 70 (APEX, Cynet, Kaspersky, Microsoft, Webroot) | [report](https://www.virustotal.com/gui/file/0b265664dc1aa900c6beb6802cdf7df8ee3f47d119660c66771a71a8cca229f7) |
+| `Setup-small.exe` → `Uninstall.exe` | **5** of 67 (APEX, Malwarebytes, Microsoft, Tamiza, Trapmine) | [report](https://www.virustotal.com/gui/file/8463e33ceaba459fe0276541930f3c3a8cfc1be04a4e0ce5cfbcabb12071b484) |
+| `Setup-linux-small.run` | **1** of 65 (Kaspersky) | [report](https://www.virustotal.com/gui/file/d22ad2801f983ec9ed9eaea8b7c21db085d53c399fa2fc86bd5725c0e8e1a6f0) |
 
-*Files of [version 1.2.1](../../releases/tag/v1.2.1), checked on 2026-12-30 ([log](https://github.com/Danpiel/submarine-titans-remaster/actions/runs/52722531363)).*
+*Files of [version 1.2.2](../../releases/tag/v1.2.2), checked on 2027-01-01 ([log](https://github.com/Danpiel/submarine-titans-remaster/actions/runs/53116388037)).*
 
 Names with `ml` or `confidence` in the reports are guesses of machine learning. New programs without a signature get them easily.
 <!-- /virustotal -->
