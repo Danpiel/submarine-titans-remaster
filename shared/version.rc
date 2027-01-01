@@ -1,7 +1,7 @@
 // Who made a library and what it is, for the page "Details" of its properties. FILE_NAME and FILE_DESCRIPTION come from the project.
 #include <winver.h>
-#define VERSION_NUMBERS 1,2,1,0
-#define VERSION_TEXT "1.2.1"
+#define VERSION_NUMBERS 1,2,2,0
+#define VERSION_TEXT "1.2.2"
 1 VERSIONINFO
 FILEVERSION VERSION_NUMBERS
 PRODUCTVERSION VERSION_NUMBERS

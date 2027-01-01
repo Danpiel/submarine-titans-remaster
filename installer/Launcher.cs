@@ -26,7 +26,7 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Danpiel")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Danpiel, MIT License")]
 [assembly: AssemblyProduct("Submarine Titans Remaster")]
-[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.2.2.0")]
 
 /// <summary>Texts of the window. Its language can be changed while it's open.</summary>
 static class Texts
@@ -52,6 +52,8 @@ static class Texts
 		{ "FogNote", new[] { "Работает с новой графикой", "Works with the new graphics" } },
 		{ "SkipVideosNote", new[] { "Заставка и ролики не показываются", "The intro and the other videos are not shown" } },
 		{ "SummaryOwn", new[] { "разрешение из игры", "resolution from the game" } },
+		{ "Update", new[] { "Обновить до {0}", "Update to {0}" } },
+		{ "NoUpdate", new[] { "Не удалось открыть обновление.\n{0}", "The update could not be opened.\n{0}" } },
 		{ "Minimize", new[] { "Свернуть", "Minimize" } },
 		{ "LanguageOfWindow", new[] { "Язык окна", "Language of the window" } },
 		{ "HintNarrow", new[] { "Без широкого экрана действует разрешение, выбранное в самой игре.", "Without wide screen the resolution chosen in the game itself is used." } },
@@ -617,7 +619,8 @@ class MainWindow : Form
 	readonly List<Control> startPage = new List<Control>(), settingsPage = new List<Control>();
 	readonly CornerButton minimize = new CornerButton(false), close = new CornerButton(true);
 	readonly Segments windowLanguage = new Segments();
-	readonly PlateButton start, open, exit, cancel, save, play;
+	readonly PlateButton start, open, exit, cancel, save, play, update;
+	Version newer;
 	readonly Caption summary, version, graphicsLabel, sizeLabel, scaleLabel, hint, languageLabel;
 	readonly Segments graphics, scaleList, languageList;
 	readonly DropList sizeList;
@@ -654,6 +657,8 @@ class MainWindow : Form
 		version = Put(new Caption { Points = 13, Color = Look.Pale, Across = StringAlignment.Far }, startPage, 960, 707, 144, 18);
 		cancel = Put(new PlateButton(), settingsPage, 40, 648, 220, 54); save = Put(new PlateButton(), settingsPage, 600, 648, 220, 54); play = Put(new PlateButton { IsMain = true }, settingsPage, 840, 642, 240, 66);
 
+		update = Put(new PlateButton(), startPage, 400, 14, 320, 50);
+
 		// The picture
 		const int left = 60, right = 580, width = 460;
 		graphicsLabel = Put(new Caption(), settingsPage, left, 132, width, 20); graphics = Put(new Segments(), settingsPage, left, 156, width, 38);
@@ -676,6 +681,7 @@ class MainWindow : Form
 		cancel.Click += delegate { LoadValues(); ShowPage(false); };
 		save.Click += delegate { if (Save(false)) { LoadValues(); ShowPage(false); } };
 		start.Click += delegate { StartGame(); };
+		update.Click += delegate { StartUpdate(); };
 		play.Click += delegate { StartGame(); };
 		sizeList.SelectedIndexChanged += delegate { if (!isFilling) ShowScales(); };
 		scaleList.SelectedIndexChanged += delegate { scale = scales[scaleList.SelectedIndex]; };
@@ -792,6 +798,7 @@ class MainWindow : Form
 		SuspendLayout();
 		foreach (var control in startPage) control.Visible = !isSettings;
 		foreach (var control in settingsPage) control.Visible = isSettings;
+		update.Visible = !isSettings && newer != null;
 		AcceptButton = isSettings ? play : start;
 		ShowTexts();
 		ResumeLayout();
@@ -820,6 +827,7 @@ class MainWindow : Form
 	{
 		Text = Texts.T("Title");
 		start.Text = play.Text = Texts.T("Play"); open.Text = Texts.T("Settings"); exit.Text = Texts.T("Exit"); cancel.Text = Texts.T("Cancel"); save.Text = Texts.T("Save");
+		if (newer != null) update.Text = Texts.T("Update", newer);
 		minimize.AccessibleName = Texts.T("Minimize"); close.AccessibleName = Texts.T("Exit"); windowLanguage.AccessibleName = Texts.T("LanguageOfWindow");
 		var number = Assembly.GetExecutingAssembly().GetName().Version;
 		version.Text = Texts.T("Version", number.ToString(3));
@@ -855,6 +863,28 @@ class MainWindow : Form
 		scaleList.Enabled = wide.Checked && scales.Last() > 100;
 		scaleLabel.Enabled = sizeLabel.Enabled = sizeList.Enabled = wide.Checked;
 		hint.Text = Texts.T(wide.Checked ? "Hint" : "HintNarrow");
+	}
+
+	// --- New versions
+
+	protected override void OnShown(EventArgs e)
+	{
+		base.OnShown(e);
+		if (settings.Is("CheckUpdates", true)) ThreadPool.QueueUserWorkItem(delegate { var latest = Updates.Latest(); try { BeginInvoke(new Action(() => ShowNewer(latest))); } catch (InvalidOperationException) { } });	// Closed meanwhile
+	}
+
+	void ShowNewer(Version latest)
+	{
+		if (latest == null || latest <= Updates.Own) return;
+		newer = latest; update.Text = Texts.T("Update", newer); update.Visible = !isSettings;
+	}
+
+	/// <summary>The installer in the game folder shows what is new and, if the player agrees, does the update. It closes this window then.</summary>
+	void StartUpdate()
+	{
+		string setup = Path.Combine(game.Folder, @"remaster\Uninstall.exe");
+		try { Process.Start(File.Exists(setup) ? new ProcessStartInfo(setup, "--update \"" + game.Folder.TrimEnd('\\') + "\"") { UseShellExecute = false } : new ProcessStartInfo(Updates.Page) { UseShellExecute = true }); }
+		catch (Win32Exception e) { Program.Show("NoUpdate", e.Message); }
 	}
 
 	// --- Saving and starting

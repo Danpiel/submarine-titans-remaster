@@ -5,15 +5,22 @@ The files to install are the zip of the Windows installer (see build.py): append
 The copy of the program in the game folder has no files to install. It starts the game, changes the settings and removes.
 The list of changes and the saved originals are the same as those of Installer.cs, so either of the two can take back what the other one did.
 
-Without questions: --install <game> [--copy <new folder>] [--no-hd] [--no-ru] [--disc <1C disc>] [--no-shortcuts], --remove <game>, --play <game>, --settings <game>
+Without questions: --install <game> [--copy <new folder>] [--no-hd] [--no-ru] [--disc <1C disc>] [--no-shortcuts], --remove <game>, --play <game>, --settings <game>, --update <game>, --check-updates
 """
 import sys
 if sys.version_info < (3, 8):
     sys.exit('Python 3.8 or later is needed.')
-import argparse, fcntl, glob, hashlib, json, os, re, shutil, signal, subprocess, zipfile
+import argparse, fcntl, glob, hashlib, http.client, json, os, re, shutil, signal, subprocess, tempfile, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
-VERSION = '1.2.1'
+VERSION = '1.2.2'
+REPOSITORY = 'Danpiel/submarine-titans-remaster'
+RELEASE_KEY = bytes.fromhex('4fad72d0b84f251a92529ea8022171a8de0b99dc50445ab09b755e53a4c6fe80')  # Of Danpiel, Ed25519 on a hardware token, fingerprint 09A3E978A69DEAF1DB6A0F223617EDC8425AEF1C. Whoever gets into the account on GitHub still can't sign with it
+PAGE = f'https://github.com/{REPOSITORY}/releases/latest'
+STAND_IN = os.environ.get('ST_UPDATES')  # For the tests
+SITE = STAND_IN or f'https://github.com/{REPOSITORY}'
+API = STAND_IN + '/api' if STAND_IN else f'https://api.github.com/repos/{REPOSITORY}'
+RAW = STAND_IN + '/raw' if STAND_IN else f'https://raw.githubusercontent.com/{REPOSITORY}'
 GAME_HASH = '86fad7845393f34671993fb767d345bb471a764548a2618da835637a926284de'  # ST.exe of GOG 1.1.0
 MARKER = 'ST_String.dll'  # Tells the language, the Windows programs use it the same way
 SETTINGS = 'subtitans.ini'
@@ -672,6 +679,175 @@ def play(game):
         return run('S:\\ST.exe')
 
 
+# --- New versions
+
+def latest_version():
+    """Asks GitHub which release is the latest, or returns None: without internet the installer works as always. Nothing else is fetched or sent along."""
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *_):
+            return None
+    request = urllib.request.Request(SITE + '/releases/latest', method='HEAD', headers={'User-Agent': 'Submarine-Titans-Remaster-Setup'})
+    try:
+        with urllib.request.build_opener(Stay).open(request, timeout=5):
+            return None
+    except urllib.error.HTTPError as e:  # The address leads to the release with its number: .../releases/tag/v1.2.3
+        found = re.search(r'/tag/v(\d+(?:\.\d+)+)$', e.headers.get('Location') or '')
+        return found and found[1]
+    except (OSError, ValueError, http.client.HTTPException):
+        return None
+
+
+def is_newer(version):
+    return [int(n) for n in version.split('.')] > [int(n) for n in VERSION.split('.')]
+
+
+def new_version_text(version):
+    return T('Вышла новая версия ', 'There is a new version ') + f'{version}: {PAGE}'
+
+
+def fetch(address):
+    return urllib.request.urlopen(urllib.request.Request(address, headers={'User-Agent': 'Submarine-Titans-Remaster-Setup'}), timeout=30)
+
+
+def is_signed(data, signature):
+    """Whether this is a detached OpenPGP signature (gpg --detach-sign) of the data by the release key. As in RFC 4880 and RFC 8032, the same as in Installer.cs."""
+    p, order = 2 ** 255 - 19, 2 ** 252 + 27742317777372353535851937790883648493
+    d, little = -121665 * pow(121666, p - 2, p) % p, lambda b: int.from_bytes(b, 'little')
+
+    def add(m, n):
+        a, b, c, e = (m[1] - m[0]) * (n[1] - n[0]) % p, (m[1] + m[0]) * (n[1] + n[0]) % p, 2 * m[3] * n[3] * d % p, 2 * m[2] * n[2] % p
+        return (b - a) * (e - c) % p, (e + c) * (b + a) % p, (e - c) * (e + c) % p, (b - a) * (b + a) % p
+
+    def times(point, n):
+        result = (0, 1, 1, 0)
+        while n:
+            result, point, n = add(result, point) if n & 1 else result, add(point, point), n >> 1
+        return result
+
+    def decode(b):
+        y = little(b) & (1 << 255) - 1
+        square = (y * y - 1) * pow(d * y * y + 1, p - 2, p) % p
+        x = pow(square, (p + 3) // 8, p)
+        x = x if (x * x - square) % p == 0 else x * pow(2, (p - 1) // 4, p) % p
+        x = x if x & 1 == b[31] >> 7 else p - x
+        return x, y, 1, x * y % p
+
+    try:
+        new, i = signature[0] & 0x40, 2
+        size = signature[1]
+        if signature[0] & 0x80 == 0 or (signature[0] & 63 if new else signature[0] >> 2 & 15) != 2 or (size >= 192 if new else signature[0] & 3 > 1):
+            return False
+        if not new and signature[0] & 3 == 1:
+            size, i = size << 8 | signature[2], 3
+        s = signature[i:]
+        if len(s) != size or s[:3] != b'\4\0\x16' or s[3] not in (8, 10):  # Version 4, of a file, EdDSA, SHA-256 or SHA-512
+            return False
+        hashed = 6 + (s[4] << 8 | s[5])
+        at, numbers = hashed + 2 + (s[hashed] << 8 | s[hashed + 1]) + 2, []
+        for _ in range(2):
+            n = ((s[at] << 8 | s[at + 1]) + 7) // 8
+            numbers.append(s[at + 2:at + 2 + n].rjust(32, b'\0'))
+            at += 2 + n
+        r, factor = numbers[0], little(numbers[1])
+        if at != len(s) or len(r) != 32 or factor >= order:
+            return False
+    except IndexError:
+        return False
+    digest = (hashlib.sha256 if s[3] == 8 else hashlib.sha512)(data + s[:hashed] + b'\4\xff' + hashed.to_bytes(4, 'big')).digest()
+    h = little(hashlib.sha512(r + RELEASE_KEY + digest).digest()) % order
+    x, y, z, t = decode(RELEASE_KEY)
+    # factor * B - h * A has to be R
+    x, y, z, _ = add(times(decode(b'\x58' + b'\x66' * 31), factor), times((p - x, y, z, p - t), h))
+    z = pow(z, p - 2, p)
+    return (y * z % p | (x * z % p & 1) << 255).to_bytes(32, 'little') == r
+
+
+def signed_hashes(version):
+    """The checksums of the release, signed by Danpiel: see tools/release.py. The first line names the project and the version, so that the files of another release don't pass for this one."""
+    address = f'{SITE}/releases/download/v{version}/SHA256SUMS'
+    try:
+        sums, signature = (fetch(address + end).read() for end in ('', '.sig'))
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        sums = signature = b''
+    if not is_signed(sums, signature) or sums.decode().split('\n')[0] != f'# {REPOSITORY} v{version}':
+        raise Problem(T('У этого релиза нет верной подписи автора, поэтому он не будет установлен. Ничего не изменено.', 'This release has no valid signature of its author, so it will not be installed. Nothing was changed.'))
+    return {line[66:]: line[:64] for line in sums.decode().split('\n')[1:] if line}
+
+
+def changes_of(body):
+    """The first paragraph of the notes that begins with "New in" or "Новое в", or the list below it. The Russian half comes after a line ---."""
+    halves = re.split(r'\n---+\n', body.replace('\r', ''))
+    lines, found = iter(halves[1 if IS_RUSSIAN and len(halves) > 1 else 0].split('\n')), []
+    first = next((l for l in lines if re.match(r'(\*\*)?(New in|Новое в) ', l)), '')
+    found.append(re.sub(r'^(\*\*)?(New in|Новое в) [^:]*:(\*\*)?\s*', '', first))
+    for line in lines:
+        if line.startswith('* '):
+            found.append(line[2:])
+        elif line.strip():
+            break
+    return ['  •  ' + re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', l).replace('**', '').replace('`', '') for l in found if l]
+
+
+def newer_releases():
+    """The releases after this version, the latest first: version, changes."""
+    try:
+        with fetch(API + '/releases?per_page=30') as answer:
+            releases = [r for r in json.load(answer) if not r['draft'] and not r['prerelease'] and re.fullmatch(r'v\d+(\.\d+)+', r['tag_name'])]
+        found = [(r['tag_name'][1:], changes_of(r['body'] or '')) for r in releases if is_newer(r['tag_name'][1:])]
+        return sorted(found, key=lambda r: [int(n) for n in r[0].split('.')], reverse=True)
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException) as e:
+        raise Problem(T('Не удалось узнать у GitHub, что нового: ', 'GitHub could not be asked what is new: ') + str(e)) from e
+
+
+def print_changes(releases):
+    for version, changes in releases:
+        print('\n' + T('Версия ', 'Version ') + version, *changes, sep='\n')
+
+
+def update(game, is_sure=False):
+    """Shows what is new and, after a yes, fetches the new installer and lets it update the game folder."""
+    releases = newer_releases()
+    if not releases:
+        print(VERSION + T(': новее версии нет.', ': there is no newer version.'))
+        return 0
+    print_changes(releases)
+    print('\n' + T('Настройки и сохранения останутся.', 'Settings and saved games stay.'))
+    if not is_sure and not ask_yes(T('Обновить?', 'Update?')):
+        return 0
+    version = releases[0][0]
+    check_not_running(game)
+    with tempfile.TemporaryDirectory(prefix='submarine-titans-') as folder:
+        file = Path(folder) / 'Setup-linux.run'
+        try:
+            hashes = signed_hashes(version)
+            # The small installer leaves the pictures as they are. That is enough, unless they have changed
+            lists = [fetch(f'{RAW}/v{v}/installer/files/pictures.txt').read() for v in (VERSION, version)] if at(game, 'hd\\sprites.hdp').is_file() else ['', '']
+            name = 'Setup-linux-small.run' if lists[0] == lists[1] else 'Setup-linux.run'
+            print(T('Скачиваю ', 'Downloading ') + name + '…', flush=True)
+            with fetch(f'{SITE}/releases/download/v{version}/{name}') as answer, open(file, 'wb') as f:
+                shutil.copyfileobj(answer, f, 1 << 20)
+        except (OSError, http.client.HTTPException) as e:
+            raise Problem(T('Не удалось скачать установщик: ', 'The installer could not be downloaded: ') + str(e)) from e
+        if hashes.get(name) != hash_of(file):
+            raise Problem(T('Установщик скачался с ошибкой, попробуйте ещё раз.', 'The installer was not downloaded correctly, try again.'))
+        options = [] if 'ru' in languages(game) else ['--no-ru']
+        options += [] if any(path.startswith('/') for path in Record(game).added.values()) else ['--no-shortcuts']
+        return subprocess.run([sys.executable, str(file), '--install', str(game), *options]).returncode
+
+
+def check_updates():
+    latest = latest_version()
+    if not latest:
+        print(T('Не удалось узнать, есть ли новая версия.', 'Could not find out whether there is a new version.'))
+        return 1
+    print(new_version_text(latest) if is_newer(latest) else VERSION + T(': новее версии нет.', ': there is no newer version.'))
+    if is_newer(latest):
+        print_changes(newer_releases())
+    return 0
+
+
 # --- Questions in the terminal
 
 def ask(question, otherwise=''):
@@ -703,6 +879,8 @@ def change_settings(game):
         raise Problem(T('В этой папке нет ремастера: ', 'There is no remaster in this folder: ') + str(game))
     settings, used = Settings.load(game), language_of(game)
     language, has_hd = used, at(game, 'hd\\sprites.hdp').is_file()
+    latest = latest_version() if settings.get('CheckUpdates', 'true').lower() != 'false' else None
+    newer = latest if latest and is_newer(latest) else None
     as_screen, on, off = T('как у экрана', 'same as the screen'), T('да', 'on'), T('нет', 'off')
     switches = [('NativeResolution', T('Широкий экран', 'Wide screen')), ('SmoothMotion', T('Плавное движение и анимация', 'Smooth motion and animation')), ('WideMenus', T('Меню во всю ширину экрана', 'Menus across the whole screen')),
                 ('RetroShader', T('Сглаживать картинку', 'Smooth the picture')), ('SmoothFog', T('Мягкий туман войны (с новой графикой)', 'Soft fog of war (with the new graphics)')), ('SkipVideos', T('Пропускать видеоролики', 'Skip the videos'))]
@@ -717,8 +895,13 @@ def change_settings(game):
         print('\nSubmarine Titans Remaster')
         for i, (name, value) in enumerate(rows):
             print(f'  {i + 1:2}  {name:42} {value}')
+        if newer:
+            print(T(f'  u   обновить до {newer}', f'  u   update to {newer}'))
         answer = input(T('Номер, чтобы изменить. Enter: сохранить, q: выйти без сохранения\n> ', 'A number changes a line. Enter: save, q: leave without saving\n> ')).strip().lower()
         if answer in ('q', 'й'):
+            return
+        if newer and answer in ('u', 'г'):  # The same key in both layouts
+            update(game)
             return
         if not answer:
             break
@@ -774,6 +957,9 @@ def ask_for_game():
 
 def install_with_questions(payload, given=None):
     print(f'Submarine Titans Remaster {VERSION}')
+    latest = latest_version()
+    if latest and is_newer(latest):
+        print(new_version_text(latest))
     game = Path(given) if given else ask_for_game()
     problem = problem_of(game)
     if problem:
@@ -847,6 +1033,9 @@ def main():
     what.add_argument('--remove', metavar=T('ИГРА', 'GAME'))
     what.add_argument('--play', metavar=T('ИГРА', 'GAME'))
     what.add_argument('--settings', metavar=T('ИГРА', 'GAME'))
+    what.add_argument('--update', metavar=T('ИГРА', 'GAME'), help=T('обновить ремастер в этой папке', 'update the remaster in this folder'))
+    what.add_argument('--verify', metavar=T('ФАЙЛ', 'FILE'), help=argparse.SUPPRESS)  # Whether the .sig beside it fits
+    what.add_argument('--check-updates', action='store_true', help=T('узнать, есть ли новая версия', 'find out whether there is a new version'))
     parser.add_argument('--copy', metavar=T('ПАПКА', 'FOLDER'), help=T('поставить в копию игры', 'install into a copy of the game'))
     parser.add_argument('--no-hd', action='store_true', help=T('без новой графики', 'without the new graphics'))
     parser.add_argument('--no-ru', action='store_true', help=T('без русского языка', 'without Russian'))
@@ -859,6 +1048,13 @@ def main():
     try:
         if options.play:
             code = play(options.play)
+        elif options.verify:
+            code = 0 if is_signed(*(Path(options.verify + end).read_bytes() for end in ('', '.sig'))) else 1
+            print('BAD' if code else 'good')
+        elif options.check_updates:
+            code = check_updates()
+        elif options.update:
+            code = update(Path(options.update).expanduser().resolve(), True)
         elif options.remove:
             Setup().remove(options.remove)
         elif options.settings:
@@ -877,13 +1073,17 @@ def main():
             if payload:
                 install_with_questions(payload)
             elif is_installed(own):
-                number = choose(f'Submarine Titans Remaster {VERSION}', [T('играть', 'play'), T('настройки', 'settings'), T('откатить ремастер', 'remove the remaster'), T('выйти', 'leave')], 0)
+                latest = latest_version() if Settings.load(own).get('CheckUpdates', 'true').lower() != 'false' else None
+                more = [T(f'обновить до {latest}', f'update to {latest}')] if latest and is_newer(latest) else []
+                number = choose(f'Submarine Titans Remaster {VERSION}', [T('играть', 'play'), T('настройки', 'settings'), T('откатить ремастер', 'remove the remaster'), T('выйти', 'leave')] + more, 0)
                 if number == 0:
                     code = play(own)
                 elif number == 1:
                     change_settings(own)
                 elif number == 2:
                     Setup().remove(own)
+                elif number == 4:
+                    code = update(own)
             else:
                 raise Problem(T('Нет файлов ремастера: положите рядом Setup.exe или укажите его: --from.', 'The files of the remaster are missing: put Setup.exe beside this program or name it with --from.'))
     except Problem as e:

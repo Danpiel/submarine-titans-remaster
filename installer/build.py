@@ -17,7 +17,7 @@ def put(part,path,src=None,text=None):
 for f in ('d3drm.dll','subtitans.dll'): put('core',f,os.path.join(lib,f))
 def compile(source,exe,*refs,more=()):
     os.makedirs(os.path.dirname(exe),exist_ok=True)
-    r=subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe','/nologo','/target:winexe','/optimize','/warnaserror','/utf8output','/codepage:65001','/win32manifest:'+here+r'\app.manifest','/win32icon:'+os.path.join(here,r'files\icon.ico'),'/out:'+os.path.normpath(exe),*more,*[f'/r:System{x}.dll' for x in ('','.Core','.Drawing','.Windows.Forms',*refs)],os.path.join(here,source)],capture_output=True)
+    r=subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe','/nologo','/target:winexe','/optimize','/warnaserror','/utf8output','/codepage:65001','/win32manifest:'+here+r'\app.manifest','/win32icon:'+os.path.join(here,r'files\icon.ico'),'/out:'+os.path.normpath(exe),*more,*[f'/r:System{x}.dll' for x in ('','.Core','.Drawing','.Windows.Forms',*refs)],os.path.join(here,source),os.path.join(here,'Updates.cs')],capture_output=True)
     sys.stdout.write(r.stdout.decode('utf-8','replace').replace('\r','')); assert r.returncode==0
 compile('Launcher.cs',os.path.join(tmp,'core','Submarine Titans Remaster.exe'))
 put('core','remaster/SubTitans-LICENSE.txt',os.path.join(here,'files/SubTitans-LICENSE.txt'))
@@ -26,7 +26,7 @@ for f in ('sprites','land','interface','pictures') if game and os.path.isdir(f'{
 for f in glob.glob(f'{game}/hd/launcher/*.jpg') if game else (): put('hd','hd/launcher/'+os.path.basename(f),f)   # title-en, title-ru, cockpit: 16:9
 for d,_,fs in os.walk(f'{game}/lang/ru') if game else ():
     for f in fs: put('ru',os.path.relpath(os.path.join(d,f),f'{game}/lang/ru'),os.path.join(d,f))
-installer=('Installer.cs','.Management','.IO.Compression'); own='remaster\\Uninstall.exe'; compile(installer[0],os.path.join(tmp,'core',own),*installer[1:])   # the same program without files
+installer=('Installer.cs','.Management','.IO.Compression','.Web.Extensions','.Numerics'); own='remaster\\Uninstall.exe'; compile(installer[0],os.path.join(tmp,'core',own),*installer[1:])   # the same program without files
 rows=[]
 for part in ('core','hd','ru'):
     for d,_,fs in os.walk(os.path.join(tmp,part)):

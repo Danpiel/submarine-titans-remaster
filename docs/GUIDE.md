@@ -138,6 +138,8 @@ python3 Setup-linux.run --remove <game folder>
 
 ## Updating and removing
 
+**New versions:** when the launcher starts, it asks GitHub for the number of the latest version, and shows a button **Update** if there is a newer one. The button opens the list of changes. If you agree, the remaster fetches the new installer, checks the signature of its author and updates itself. Without a valid signature nothing is installed. Nothing is downloaded without your consent. The installer tells you about a newer version too. Without internet everything works as usual. `CheckUpdates=false` in `subtitans.ini` turns the check in the launcher off.
+
 **Update:** start the new `Setup.exe` and check that the folder is the one with the remaster. `Setup-small.exe` is enough if the new graphics are there already. The button is then called **Update**. Settings and saved games stay.
 Up to version 1.1.0 the game was started by scripts (`Play.ps1`, `Settings.ps1`). The update removes them, and shortcuts on the desktop lead to the new program.
 

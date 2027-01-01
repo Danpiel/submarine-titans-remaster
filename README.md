@@ -15,6 +15,7 @@ Windows shows a warning? The file is not signed: press **More info**, then **Run
 You can check it yourself:
 
 * **GitHub builds the installers**, not somebody's computer: from the code in this repository, [in public](../../actions/workflows/build.yml). Every release since 1.2.1 has a [signed build record](../../attestations). To compare your download with it: `gh attestation verify Setup.exe --repo Danpiel/submarine-titans-remaster`
+* **Updates are signed:** the remaster only updates itself to a version whose checksums are signed with the key of its author. That key lies on a hardware token, so nobody can slip in other files, not even with access to the page of the project
 * **The new graphics in `Setup.exe` are only data.** Each file is compared with a [list in this repository](installer/files/pictures.txt), and the build of every release checks that everything else is the same as in `Setup-small.exe`
 * **An antivirus program may still object:** the programs are new and not signed by a company, which some of them distrust, Microsoft Defender among them. The build record tells you whether your file is the one GitHub has built from this code. [How to get a file out of quarantine](docs/GUIDE.md#a-file-is-in-quarantine)
 * **VirusTotal** has about 70 antivirus programs look at every release. It takes files of up to 650 MB, so it gets `Setup-small.exe`, which holds the same programs as `Setup.exe`. Here is what they say:
